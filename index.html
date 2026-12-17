@@ -49,14 +49,14 @@
       </section>
       <section class="card">
         <h2>Ride & Transport Estimator</h2>
-        <div class="badge">1% PV Generated</div><div class="badge">10% Admin Charge</div>
+        <div class="badge">+5% GST</div><div class="badge">−1% PV</div><div class="badge">−10% Admin Charge</div>
         <label for="rideType">Service Type</label>
         <select id="rideType">
           <option value="RIDE_2W">Two-Wheeler (Max 25 km • Min ₹40 • ₹9/km)</option>
           <option value="RIDE_4W">Four-Wheeler (Min ₹200 up to 10 km • ₹20/km after)</option>
         </select>
         <label for="rideKm">Distance (km)</label>
-        <input id="rideKm" type="number" min="0.5" step="0.5" value="5" />
+        <input id="rideKm" type="number" min="0.5" step="0.5" value="15" />
         <button class="secondary" id="btnCalcRide">Calculate Fare & PV</button>
         <div id="rideResult" class="result">Enter distance and tap Calculate.</div>
       </section>
@@ -92,7 +92,14 @@
       const res = calculateRideFare(document.getElementById("rideType").value, document.getElementById("rideKm").value);
       if (res.error) { rideResult.className = "result err"; rideResult.textContent = res.error; return; }
       rideResult.className = "result ok";
-      rideResult.innerHTML = `<strong>${res.service} (${res.km} km)</strong><br>Total Fare: <strong>₹${res.fare}</strong><br>PV Generated (1%): <strong>${res.pv} PV</strong><br>Admin Charge (10%): <strong>₹${res.adminCharge}</strong><br>Pilot Net Payout: <strong>₹${res.netPartner}</strong>`;
+      rideResult.innerHTML =
+        `<strong>${res.service} (${res.km} km)</strong> • SAC ${res.sacCode}<br>` +
+        `Base Fare: <strong>₹${res.baseFare}</strong><br>` +
+        `+ ${res.gstRatePct}% GST (Tax Ledger): <strong>+₹${res.gst}</strong><br>` +
+        `Customer Total Bill: <strong>₹${res.customerTotalBill}</strong><br>` +
+        `− Admin Charge (10%): <strong>−₹${res.adminCharge}</strong><br>` +
+        `− PV Reserve (1%): <strong>−₹${res.pvReserve} (${res.pv} PV)</strong><br>` +
+        `Pilot Net Payout: <strong>₹${res.netPartner}</strong>`;
     });
   </script>
 </body>
