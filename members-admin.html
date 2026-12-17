@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magiclifes — E-PIN & Members Admin</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --primary:#0f4c81; --accent:#0ea5a4; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --warn:#b45309; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:linear-gradient(135deg,#0f4c81,#0ea5a4); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    header h1 { margin:0; font-size:18px; }
+    .nav-links { display:flex; gap:10px; flex-wrap:wrap; }
+    .nav-links a { color:#e0f2fe; font-size:12px; text-decoration:none; font-weight:600; }
+    .container { max-width:980px; margin:0 auto; padding:12px; }
+    .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+    .tab-btn { width:auto; margin:0; flex:0 0 auto; border:1px solid var(--border); background:#fff; color:var(--text); padding:8px 13px; border-radius:999px; font-size:12px; font-weight:600; cursor:pointer; }
+    .tab-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(15,23,42,.04); }
+    .card h2 { margin:0 0 10px; font-size:16px; color:var(--primary); }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+    .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
+    label { display:block; font-size:11px; font-weight:600; color:var(--muted); margin:6px 0 3px; }
+    input,select,button { width:100%; padding:9px 11px; border-radius:9px; font-size:13px; }
+    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    .upper { text-transform:uppercase; }
+    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:10px; }
+    button.sec { background:var(--accent); }
+    button.warn { background:var(--warn); }
+    button.danger { background:var(--danger); }
+    button.inline { width:auto; margin:2px 2px 2px 0; padding:5px 9px; font-size:11px; border-radius:7px; }
+    .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); word-break:break-word; }
+    .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+    .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+    .tbl-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:520px; }
+    th,td { border-bottom:1px solid var(--border); padding:6px 5px; text-align:left; vertical-align:middle; }
+    th { background:#f8fafc; color:var(--muted); white-space:nowrap; }
+    .badge { display:inline-block; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:700; }
+    .b-ok { background:#dcfce7; color:#15803d; }
+    .b-used { background:#e2e8f0; color:#475569; }
+    .b-pend { background:#fef3c7; color:#b45309; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Magiclifes — E-PIN & Members Admin</h1>
+      <div style="font-size:11px;opacity:.9;">Generate E-PINs • Edit/Delete Members • Placement • PV • Wallet • Training Approvals</div>
+    </div>
+    <div class="nav-links">
+      <a href="./index.html">← Home</a>
+      <a href="./admin.html">Finance Admin</a>
+      <a href="./member.html">Member Panel</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="epins">E-PIN Generator</button>
+      <button class="tab-btn" data-tab="members">Members Edit / Delete</button>
+      <button class="tab-btn" data-tab="training">Training Approvals</button>
+    </div>
+
+    <section id="tab-epins" class="tab-pane">
+      <div class="card">
+        <h2>Generate New E-PINs (Joining Keys)</h2>
+        <div class="grid2">
+          <div>
+            <label>Select Plan</label>
+            <select id="epPlan">
+              <option value="CP10">Channel Partner (10 PV)</option>
+              <option value="TR100">Self Development Training (100 PV)</option>
+              <option value="SMPL190">Global SMPL (190 PV)</option>
+            </select>
+          </div>
+          <div>
+            <label>Quantity (1 to 50)</label>
+            <input id="epQty" type="number" min="1" max="50" value="1" />
+          </div>
+          <div>
+            <label>Assign Note / Mobile (optional)</label>
+            <input id="epNote" class="upper" placeholder="e.g. 9876543210 / SELF" />
+          </div>
+        </div>
+        <button id="btnGenEpin">Generate E-PIN(s)</button>
+        <div id="epMsg" class="msg">E-PIN banne ke baad copy karke Member Joining page me paste karein.</div>
+        <div id="epOutput" class="msg ok hidden" style="font-family:monospace;white-space:pre-wrap;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">E-PINs List (Latest 25)</h2>
+          <button class="inline sec" id="btnLoadEpins">Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>E-PIN Code</th><th>Plan</th><th>PV</th><th>Status</th><th>Used By / Note</th><th>Actions</th></tr></thead>
+            <tbody id="epTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-members" class="tab-pane hidden">
+      <div class="card">
+        <h2>Find & Edit Member (Full 10 PV Admin Control)</h2>
+        <div class="grid2">
+          <div>
+            <label>Member Plan ID</label>
+            <input id="mSearchId" class="upper" placeholder="e.g. CP1001" />
+          </div>
+          <div style="display:flex;align-items:end;">
+            <button id="btnFindMember" style="margin-top:0;">Find Member</button>
+          </div>
+        </div>
+        <div id="mSearchMsg" class="msg">Plan ID dalein ya niche list se "Edit" dabayein.</div>
+
+        <div id="mEditBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+          <h2 id="mEditTitle" style="font-size:14px;">Edit Member</h2>
+          <div class="grid2">
+            <div><label>Full Name</label><input id="edName" /></div>
+            <div><label>Mobile (10 digits)</label><input id="edMobile" maxlength="10" /></div>
+            <div><label>PAN Number</label><input id="edPan" class="upper" maxlength="10" /></div>
+            <div><label>Sponsor ID</label><input id="edSponsor" class="upper" /></div>
+            <div><label>Parent ID (Placement)</label><input id="edParent" class="upper" /></div>
+            <div>
+              <label>Placement Side</label>
+              <select id="edSide"><option value="LEFT">LEFT</option><option value="RIGHT">RIGHT</option></select>
+            </div>
+            <div>
+              <label>Status</label>
+              <select id="edStatus"><option value="ACTIVE">ACTIVE</option><option value="HOLD">HOLD</option></select>
+            </div>
+          </div>
+
+          <h2 style="font-size:13px;margin-top:12px;">PV & Wallet Edit / Zero</h2>
+          <div class="grid3">
+            <div><label>Current Left PV</label><input id="edLpv" type="number" step="0.01" /></div>
+            <div><label>Current Right PV</label><input id="edRpv" type="number" step="0.01" /></div>
+            <div><label>Total Left PV</label><input id="edTLpv" type="number" step="0.01" /></div>
+            <div><label>Total Right PV</label><input id="edTRpv" type="number" step="0.01" /></div>
+            <div><label>Cash Wallet (₹)</label><input id="edCash" type="number" step="0.01" /></div>
+            <div><label>Upgrade Wallet (₹)</label><input id="edUpg" type="number" step="0.01" /></div>
+            <div><label>Training Points Principal</label><input id="edPts" type="number" step="0.01" /></div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <button class="sec inline" id="btnSaveMember">Save Changes</button>
+            <button class="warn inline" id="btnZeroPv">Delete / Zero PV</button>
+            <button class="warn inline" id="btnZeroWallet">Delete / Zero Wallet</button>
+            <button class="danger inline" id="btnDeleteMember">Delete Member</button>
+          </div>
+          <div id="mEditMsg" class="msg">Ready.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Members List (Latest 25)</h2>
+          <button class="inline sec" id="btnLoadMembers">Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Plan ID</th><th>Name</th><th>Mobile</th><th>PAN</th><th>L / R PV</th><th>Cash ₹</th><th>Actions</th></tr></thead>
+            <tbody id="mTbody"><tr><td colspan="7">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-training" class="tab-pane hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Self Development Training Fee Requests (Latest 25)</h2>
+          <button class="inline sec" id="btnLoadTr">Refresh</button>
+        </div>
+        <div id="trAdminMsg" class="msg">Approve karne par member ke Points & PV add honge.</div>
+        <div class="tbl-wrap" style="margin-top:8px;">
+          <table>
+            <thead><tr><th>Member ID</th><th>Name</th><th>Amount ₹</th><th>UTR</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="trTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { app, PORTAL_CONFIG } from "./config.js";
+    import {
+      getFirestore, collection, doc, getDoc, setDoc, updateDoc, deleteDoc,
+      query, orderBy, limit, getDocs, increment, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const fdb = getFirestore(app);
+    const PAGE = PORTAL_CONFIG.pageSize || 25;
+    let activeEditId = null;
+
+    const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+    const planPrefix = (code) => code === "CP10" ? "CP" : (code === "TR100" ? "TR" : "SMPL");
+    const planPv = (code) => PORTAL_CONFIG.plans[code]?.entryPv || 0;
+
+    document.querySelectorAll("input.upper").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const s = inp.selectionStart, e = inp.selectionEnd;
+        inp.value = inp.value.toUpperCase();
+        try { inp.setSelectionRange(s, e); } catch (_) {}
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
+        document.getElementById("tab-" + [invalid URL]).classList.remove("hidden");
+        if ([invalid URL] === "epins") loadEpins();
+        if ([invalid URL] === "members") loadMembers();
+        if ([invalid URL] === "training") loadTraining();
+      });
+    });
+
+    function randomCode(len = 6) {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    document.getElementById("btnGenEpin").addEventListener("click", async () => {
+      const planCode = document.getElementById("epPlan").value;
+      const qty = Math.min(50, Math.max(1, Number(document.getElementById("epQty").value) || 1));
+      const note = document.getElementById("epNote").value.trim().toUpperCase();
+      const pv = planPv(planCode);
+      const created = [];
+
+      try {
+        for (let i = 0; i < qty; i++) {
+          const code = `${planPrefix(planCode)}-${randomCode(6)}`;
+          await setDoc(doc(fdb, "epins", code), {
+            code, planCode, entryPv: pv,
+            status: "UNUSED", note, usedBy: "",
+            createdAt: serverTimestamp()
+          });
+          created.push(code);
+        }
+        setMsg("epMsg", `${created.length} E-PIN generate ho gaye (${planCode}).`, "ok");
+        const out = document.getElementById("epOutput");
+        out.classList.remove("hidden");
+        out.textContent = created.join("\n");
+        loadEpins();
+      } catch (e) {
+        setMsg("epMsg", e.message, "err");
+      }
+    });
+
+    async function loadEpins() {
+      const tb = document.getElementById("epTbody");
+      try {
+        const snap = await getDocs(query(collection(fdb, "epins"), orderBy("createdAt", "desc"), limit(PAGE)));
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="6">Koi E-PIN nahi hai. Upar se generate karein.</td></tr>'; return; }
+        tb.innerHTML = "";
+        snap.forEach(s => {
+          const d = [invalid URL]();
+          const id = [invalid URL];
+          const badge = d.status === "UNUSED" ? `<span class="badge b-ok">UNUSED</span>` : `<span class="badge b-used">USED</span>`;
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td style="font-family:monospace;font-weight:700;">${id}</td>
+            <td>${d.planCode || "-"}</td>
+            <td>${d.entryPv || 0}</td>
+            <td>${badge}</td>
+            <td>${d.usedBy || d.note || "-"}</td>
+            <td>
+              <button class="inline sec" data-copy="${id}">Copy</button>
+              <button class="inline danger" data-delepin="${id}">Del</button>
+            </td>`;
+          tb.appendChild(tr);
+        });
+        tb.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(b.dataset.copy); setMsg("epMsg", `Copied: ${b.dataset.copy}`, "ok"); }
+          catch (_) { setMsg("epMsg", `Code: ${b.dataset.copy}`, "ok"); }
+        }));
+        tb.querySelectorAll("[data-delepin]").forEach(b => b.addEventListener("click", async () => {
+          if (!confirm(`Delete E-PIN ${b.dataset.delepin}?`)) return;
+          await deleteDoc(doc(fdb, "epins", b.dataset.delepin));
+          setMsg("epMsg", `Deleted: ${b.dataset.delepin}`, "ok");
+          loadEpins();
+        }));
+      } catch (e) {
+        tb.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`;
+      }
+    }
+    document.getElementById("btnLoadEpins").addEventListener("click", loadEpins);
+
+    async function loadMemberIntoEditor(id) {
+      const cleanId = String(id || "").trim().toUpperCase();
+      if (!cleanId) return setMsg("mSearchMsg", "Plan ID dalein.", "err");
+      const snap = await getDoc(doc(fdb, "members", cleanId));
+      if (!snap.exists()) return setMsg("mSearchMsg", `Member ${cleanId} nahi mila.`, "err");
+      const m = [invalid URL]();
+      activeEditId = cleanId;
+      document.getElementById("mEditBox").classList.remove("hidden");
+      document.getElementById("mEditTitle").textContent = `Edit Member: ${cleanId} (${m.planCode || ""})`;
+      document.getElementById("edName").value = [invalid URL] || "";
+      document.getElementById("edMobile").value = [invalid URL] || "";
+      document.getElementById("edPan").value = (m.pan || "").toUpperCase();
+      document.getElementById("edSponsor").value = (m.sponsorId || "").toUpperCase();
+      document.getElementById("edParent").value = (m.parentId || "").toUpperCase();
+      document.getElementById("edSide").value = m.placement || "LEFT";
+      document.getElementById("edStatus").value = m.status || "ACTIVE";
+      document.getElementById("edLpv").value = m.leftPv || 0;
+      document.getElementById("edRpv").value = m.rightPv || 0;
+      document.getElementById("edTLpv").value = m.totalLeftPv || 0;
+      document.getElementById("edTRpv").value = m.totalRightPv || 0;
+      document.getElementById("edCash").value = m.cashWallet || 0;
+      document.getElementById("edUpg").value = m.upgradeWallet || 0;
+      document.getElementById("edPts").value = m.trainingPointsPrincipal || 0;
+      setMsg("mSearchMsg", `Loaded ${cleanId}.`, "ok");
+      setMsg("mEditMsg", "Changes karke Save Changes dabayein.");
+    }
+
+    document.getElementById("btnFindMember").addEventListener("click", () => {
+      loadMemberIntoEditor(document.getElementById("mSearchId").value);
+    });
+
+    document.getElementById("btnSaveMember").addEventListener("click", async () => {
+      if (!activeEditId) return;
+      try {
+        await updateDoc(doc(fdb, "members", activeEditId), {
+          name: document.getElementById("edName").value.trim(),
+          mobile: document.getElementById("edMobile").value.trim(),
+          pan: document.getElementById("edPan").value.trim().toUpperCase(),
+          sponsorId: document.getElementById("edSponsor").value.trim().toUpperCase(),
+          parentId: document.getElementById("edParent").value.trim().toUpperCase(),
+          placement: document.getElementById("edSide").value,
+          status: document.getElementById("edStatus").value,
+          leftPv: Number(document.getElementById("edLpv").value) || 0,
+          rightPv: Number(document.getElementById("edRpv").value) || 0,
+          totalLeftPv: Number(document.getElementById("edTLpv").value) || 0,
+          totalRightPv: Number(document.getElementById("edTRpv").value) || 0,
+          cashWallet: Number(document.getElementById("edCash").value) || 0,
+          upgradeWallet: Number(document.getElementById("edUpg").value) || 0,
+          trainingPointsPrincipal: Number(document.getElementById("edPts").value) || 0,
+          trainingPointsUpdatedAtMs: [invalid URL]()
+        });
+        setMsg("mEditMsg", `Saved changes for ${activeEditId}.`, "ok");
+        loadMembers();
+      } catch (e) { setMsg("mEditMsg", e.message, "err"); }
+    });
+
+    document.getElementById("btnZeroPv").addEventListener("click", async () => {
+      if (!activeEditId || !confirm(`${activeEditId} ka saara PV ZERO karein?`)) return;
+      await updateDoc(doc(fdb, "members", activeEditId), { leftPv: 0, rightPv: 0, totalLeftPv: 0, totalRightPv: 0 });
+      document.getElementById("edLpv").value = 0; document.getElementById("edRpv").value = 0;
+      document.getElementById("edTLpv").value = 0; document.getElementById("edTRpv").value = 0;
+      setMsg("mEditMsg", `${activeEditId} ka PV ZERO kar diya.`, "ok");
+      loadMembers();
+    });
+
+    document.getElementById("btnZeroWallet").addEventListener("click", async () => {
+      if (!activeEditId || !confirm(`${activeEditId} ka Cash & Upgrade Wallet ZERO karein?`)) return;
+      await updateDoc(doc(fdb, "members", activeEditId), { cashWallet: 0, upgradeWallet: 0 });
+      document.getElementById("edCash").value = 0; document.getElementById("edUpg").value = 0;
+      setMsg("mEditMsg", `${activeEditId} ka Wallet ZERO kar diya.`, "ok");
+      loadMembers();
+    });
+
+    document.getElementById("btnDeleteMember").addEventListener("click", async () => {
+      if (!activeEditId || !confirm(`PERMANENT DELETE member ${activeEditId}?`)) return;
+      await deleteDoc(doc(fdb, "members", activeEditId));
+      await setDoc(doc(fdb, "stats", "global"), { totalMembers: increment(-1) }, { merge: true });
+      setMsg("mSearchMsg", `Deleted member ${activeEditId}.`, "ok");
+      document.getElementById("mEditBox").classList.add("hidden");
+      activeEditId = null;
+      loadMembers();
+    });
+
+    async function loadMembers() {
+      const tb = document.getElementById("mTbody");
+      try {
+        const snap = await getDocs(query(collection(fdb, "members"), orderBy("createdAt", "desc"), limit(PAGE)));
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="7">No members yet.</td></tr>'; return; }
+        tb.innerHTML = "";
+        snap.forEach(s => {
+          const m = [invalid URL]();
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td style="font-weight:700;">${[invalid URL]}</td>
+            <td>${[invalid URL] || "-"}</td>
+            <td>${[invalid URL] || "-"}</td>
+            <td>${m.pan || "-"}</td>
+            <td>${m.leftPv || 0} / ${m.rightPv || 0}</td>
+            <td>₹${Number(m.cashWallet || 0).toFixed(0)}</td>
+            <td><button class="inline sec" data-editm="${[invalid URL]}">Edit</button></td>`;
+          tb.appendChild(tr);
+        });
+        tb.querySelectorAll("[data-editm]").forEach(b => b.addEventListener("click", () => {
+          document.getElementById("mSearchId").value = b.dataset.editm;
+          loadMemberIntoEditor(b.dataset.editm);
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="7">${e.message}</td></tr>`; }
+    }
+    document.getElementById("btnLoadMembers").addEventListener("click", loadMembers);
+
+    async function loadTraining() {
+      const tb = document.getElementById("trTbody");
+      try {
+        const snap = await getDocs(query(collection(fdb, "training_requests"), orderBy("createdAt", "desc"), limit(PAGE)));
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="6">No training requests yet.</td></tr>'; return; }
+        tb.innerHTML = "";
+        snap.forEach(s => {
+          const d = [invalid URL]();
+          const badge = d.status === "APPROVED" ? `<span class="badge b-ok">APPROVED</span>` : (d.status === "REJECTED" ? `<span class="badge b-used">REJECTED</span>` : `<span class="badge b-pend">PENDING</span>`);
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${d.memberId}</td>
+            <td>${[invalid URL] || "-"}</td>
+            <td>₹${d.amount}</td>
+            <td>${d.utr || "-"}</td>
+            <td>${badge}</td>
+            <td>
+              ${d.status === "PENDING" ? `<button class="inline sec" data-ok="${[invalid URL]}" data-mid="${d.memberId}" data-amt="${d.amount}">Approve</button><button class="inline warn" data-rej="${[invalid URL]}">Rej</button>` : ""}
+              <button class="inline danger" data-deltr="${s.id}">Del</button>
+            </td>`;
+          tb.appendChild(tr);
+        });
+        tb.querySelectorAll("[data-ok]").forEach(b => b.addEventListener("click", async () => {
+          const amt = Number(b.dataset.amt) || 0;
+          await updateDoc(doc(fdb, "training_requests", b.dataset.ok), { status: "APPROVED", approvedAt: serverTimestamp() });
+          await updateDoc(doc(fdb, "members", b.dataset.mid), { trainingPointsPrincipal: increment(amt), trainingPointsUpdatedAtMs: [invalid URL]() });
+          await setDoc(doc(fdb, "stats", "global"), { totalCollection: increment(amt) }, { merge: true });
+          setMsg("trAdminMsg", `Approved ₹${amt} for ${b.dataset.mid}.`, "ok");
+          loadTraining();
+        }));
+        tb.querySelectorAll("[data-rej]").forEach(b => b.addEventListener("click", async () => {
+          await updateDoc(doc(fdb, "training_requests", b.dataset.rej), { status: "REJECTED" });
+          loadTraining();
+        }));
+        tb.querySelectorAll("[data-deltr]").forEach(b => b.addEventListener("click", async () => {
+          if (!confirm("Delete training request?")) return;
+          await deleteDoc(doc(fdb, "training_requests", b.dataset.deltr));
+          loadTraining();
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`; }
+    }
+    document.getElementById("btnLoadTr").addEventListener("click", loadTraining);
+
+    loadEpins();
+  </script>
+</body>
+</html>
