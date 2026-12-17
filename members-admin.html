@@ -63,6 +63,7 @@
       <button class="tab-btn" data-tab="training">Training Approvals</button>
     </div>
 
+    <!-- TAB 1: E-PIN GENERATOR -->
     <section id="tab-epins" class="tab-pane">
       <div class="card">
         <h2>Generate New E-PINs (Joining Keys)</h2>
@@ -78,6 +79,14 @@
           <div>
             <label>Quantity (1 to 50)</label>
             <input id="epQty" type="number" min="1" max="50" value="1" />
+          </div>
+          <div>
+            <label>Assign to Member ID (optional)</label>
+            <input id="epMemberId" class="upper" placeholder="e.g. CP1001" />
+          </div>
+          <div>
+            <label>Member Name (Auto-show)</label>
+            <input id="epMemberName" readonly style="background:#f8fafc;color:#0f766e;font-weight:700;" placeholder="ID dalte hi naam dikhega" />
           </div>
           <div>
             <label>Assign Note / Mobile (optional)</label>
@@ -96,13 +105,14 @@
         </div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>E-PIN Code</th><th>Plan</th><th>PV</th><th>Status</th><th>Used By / Note</th><th>Actions</th></tr></thead>
+            <thead><tr><th>E-PIN Code</th><th>Plan</th><th>PV</th><th>Status</th><th>Used By / Assigned</th><th>Actions</th></tr></thead>
             <tbody id="epTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
           </table>
         </div>
       </div>
     </section>
 
+    <!-- TAB 2: MEMBERS EDIT / DELETE -->
     <section id="tab-members" class="tab-pane hidden">
       <div class="card">
         <h2>Find & Edit Member (Full 10 PV Admin Control)</h2>
@@ -170,6 +180,7 @@
       </div>
     </section>
 
+    <!-- TAB 3: TRAINING FEE APPROVALS -->
     <section id="tab-training" class="tab-pane hidden">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
@@ -202,6 +213,7 @@
     const planPrefix = (code) => code === "CP10" ? "CP" : (code === "TR100" ? "TR" : "SMPL");
     const planPv = (code) => PORTAL_CONFIG.plans[code]?.entryPv || 0;
 
+    // AUTO-UPPERCASE FOR ALL .upper INPUTS
     document.querySelectorAll("input.upper").forEach(inp => {
       inp.addEventListener("input", () => {
         const s = inp.selectionStart, e = inp.selectionEnd;
@@ -210,15 +222,17 @@
       });
     });
 
+    // TABS
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
-        document.getElementById("tab-" + [invalid URL]).classList.remove("hidden");
-        if ([invalid URL] === "epins") loadEpins();
-        if ([invalid URL] === "members") loadMembers();
-        if ([invalid URL] === "training") loadTraining();
+        const target = btn.getAttribute("data-tab");
+        document.getElementById("tab-" + target).classList.remove("hidden");
+        if (target === "epins") loadEpins();
+        if (target === "members") loadMembers();
+        if (target === "training") loadTraining();
       });
     });
 
@@ -229,19 +243,65 @@
       return out;
     }
 
+    // AUTO-LOOKUP MEMBER NAME WHEN TYPING MEMBER ID
+    let epLookupTimer = null;
+    let verifiedEpMember = null;
+    async function lookupEpMember() {
+      const inp = document.getElementById("epMemberId");
+      const nameBox = document.getElementById("epMemberName");
+      const mid = inp.value.trim().toUpperCase();
+      verifiedEpMember = null;
+      if (!mid) { nameBox.value = ""; nameBox.style.color = "#0f766e"; return; }
+      nameBox.value = "Checking...";
+      try {
+        const snap = await getDoc(doc(fdb, "members", mid));
+        if (!snap.exists()) {
+          nameBox.value = "Member ID nahi mila";
+          nameBox.style.color = "#dc2626";
+          return;
+        }
+        const m = [invalid URL]();
+        verifiedEpMember = { id: mid, name: m["name"] || "", mobile: m["mobile"] || "" };
+        nameBox.value = `${m["name"] || "NA"} (${m["planCode"] || ""})`;
+        nameBox.style.color = "#15803d";
+      } catch (e) {
+        nameBox.value = "Error checking ID";
+        nameBox.style.color = "#dc2626";
+      }
+    }
+    document.getElementById("epMemberId").addEventListener("input", () => {
+      clearTimeout(epLookupTimer);
+      epLookupTimer = setTimeout(lookupEpMember, 350);
+    });
+    document.getElementById("epMemberId").addEventListener("blur", lookupEpMember);
+
+    // GENERATE E-PINS
     document.getElementById("btnGenEpin").addEventListener("click", async () => {
       const planCode = document.getElementById("epPlan").value;
       const qty = Math.min(50, Math.max(1, Number(document.getElementById("epQty").value) || 1));
+      const assignId = document.getElementById("epMemberId").value.trim().toUpperCase();
       const note = document.getElementById("epNote").value.trim().toUpperCase();
       const pv = planPv(planCode);
       const created = [];
+
+      if (assignId && (!verifiedEpMember || verifiedEpMember["id"] !== assignId)) {
+        await lookupEpMember();
+        if (!verifiedEpMember) return setMsg("epMsg", `Member ID ${assignId} nahi mila. Sahi ID dalein ya khali chhodein.`, "err");
+      }
+
+      const assignedMemberName = verifiedEpMember ? verifiedEpMember["name"] : "";
+      const displayNote = assignId ? `${assignId} (${assignedMemberName})${note ? " • " + note : ""}` : note;
 
       try {
         for (let i = 0; i < qty; i++) {
           const code = `${planPrefix(planCode)}-${randomCode(6)}`;
           await setDoc(doc(fdb, "epins", code), {
             code, planCode, entryPv: pv,
-            status: "UNUSED", note, usedBy: "",
+            status: "UNUSED",
+            assignedMemberId: assignId,
+            assignedMemberName,
+            note: displayNote,
+            usedBy: "",
             createdAt: serverTimestamp()
           });
           created.push(code);
@@ -263,30 +323,32 @@
         if (snap.empty) { tb.innerHTML = '<tr><td colspan="6">Koi E-PIN nahi hai. Upar se generate karein.</td></tr>'; return; }
         tb.innerHTML = "";
         snap.forEach(s => {
-          const d = [invalid URL]();
-          const id = [invalid URL];
-          const badge = d.status === "UNUSED" ? `<span class="badge b-ok">UNUSED</span>` : `<span class="badge b-used">USED</span>`;
+          const d = s["data"]();
+          const rowId = s["id"];
+          const badge = d["status"] === "UNUSED" ? `<span class="badge b-ok">UNUSED</span>` : `<span class="badge b-used">USED</span>`;
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td style="font-family:monospace;font-weight:700;">${id}</td>
-            <td>${d.planCode || "-"}</td>
-            <td>${d.entryPv || 0}</td>
+            <td style="font-family:monospace;font-weight:700;">${rowId}</td>
+            <td>${d["planCode"] || "-"}</td>
+            <td>${d["entryPv"] || 0}</td>
             <td>${badge}</td>
-            <td>${d.usedBy || d.note || "-"}</td>
+            <td>${d["usedBy"] || d["note"] || "-"}</td>
             <td>
-              <button class="inline sec" data-copy="${id}">Copy</button>
-              <button class="inline danger" data-delepin="${id}">Del</button>
+              <button class="inline sec" data-copy="${rowId}">Copy</button>
+              <button class="inline danger" data-delepin="${rowId}">Del</button>
             </td>`;
           tb.appendChild(tr);
         });
         tb.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
-          try { await navigator.clipboard.writeText(b.dataset.copy); setMsg("epMsg", `Copied: ${b.dataset.copy}`, "ok"); }
-          catch (_) { setMsg("epMsg", `Code: ${b.dataset.copy}`, "ok"); }
+          const val = b.getAttribute("data-copy");
+          try { await navigator.clipboard.writeText(val); setMsg("epMsg", `Copied: ${val}`, "ok"); }
+          catch (_) { setMsg("epMsg", `Code: ${val}`, "ok"); }
         }));
         tb.querySelectorAll("[data-delepin]").forEach(b => b.addEventListener("click", async () => {
-          if (!confirm(`Delete E-PIN ${b.dataset.delepin}?`)) return;
-          await deleteDoc(doc(fdb, "epins", b.dataset.delepin));
-          setMsg("epMsg", `Deleted: ${b.dataset.delepin}`, "ok");
+          const val = b.getAttribute("data-delepin");
+          if (!confirm(`Delete E-PIN ${val}?`)) return;
+          await deleteDoc(doc(fdb, "epins", val));
+          setMsg("epMsg", `Deleted: ${val}`, "ok");
           loadEpins();
         }));
       } catch (e) {
@@ -295,6 +357,7 @@
     }
     document.getElementById("btnLoadEpins").addEventListener("click", loadEpins);
 
+    // MEMBERS MANAGEMENT
     async function loadMemberIntoEditor(id) {
       const cleanId = String(id || "").trim().toUpperCase();
       if (!cleanId) return setMsg("mSearchMsg", "Plan ID dalein.", "err");
@@ -303,21 +366,21 @@
       const m = [invalid URL]();
       activeEditId = cleanId;
       document.getElementById("mEditBox").classList.remove("hidden");
-      document.getElementById("mEditTitle").textContent = `Edit Member: ${cleanId} (${m.planCode || ""})`;
-      document.getElementById("edName").value = [invalid URL] || "";
-      document.getElementById("edMobile").value = [invalid URL] || "";
-      document.getElementById("edPan").value = (m.pan || "").toUpperCase();
-      document.getElementById("edSponsor").value = (m.sponsorId || "").toUpperCase();
-      document.getElementById("edParent").value = (m.parentId || "").toUpperCase();
-      document.getElementById("edSide").value = m.placement || "LEFT";
-      document.getElementById("edStatus").value = m.status || "ACTIVE";
-      document.getElementById("edLpv").value = m.leftPv || 0;
-      document.getElementById("edRpv").value = m.rightPv || 0;
-      document.getElementById("edTLpv").value = m.totalLeftPv || 0;
-      document.getElementById("edTRpv").value = m.totalRightPv || 0;
-      document.getElementById("edCash").value = m.cashWallet || 0;
-      document.getElementById("edUpg").value = m.upgradeWallet || 0;
-      document.getElementById("edPts").value = m.trainingPointsPrincipal || 0;
+      document.getElementById("mEditTitle").textContent = `Edit Member: ${cleanId} (${m["planCode"] || ""})`;
+      document.getElementById("edName").value = m["name"] || "";
+      document.getElementById("edMobile").value = m["mobile"] || "";
+      document.getElementById("edPan").value = (m["pan"] || "").toUpperCase();
+      document.getElementById("edSponsor").value = (m["sponsorId"] || "").toUpperCase();
+      document.getElementById("edParent").value = (m["parentId"] || "").toUpperCase();
+      document.getElementById("edSide").value = m["placement"] || "LEFT";
+      document.getElementById("edStatus").value = m["status"] || "ACTIVE";
+      document.getElementById("edLpv").value = m["leftPv"] || 0;
+      document.getElementById("edRpv").value = m["rightPv"] || 0;
+      document.getElementById("edTLpv").value = m["totalLeftPv"] || 0;
+      document.getElementById("edTRpv").value = m["totalRightPv"] || 0;
+      document.getElementById("edCash").value = m["cashWallet"] || 0;
+      document.getElementById("edUpg").value = m["upgradeWallet"] || 0;
+      document.getElementById("edPts").value = m["trainingPointsPrincipal"] || 0;
       setMsg("mSearchMsg", `Loaded ${cleanId}.`, "ok");
       setMsg("mEditMsg", "Changes karke Save Changes dabayein.");
     }
@@ -344,7 +407,7 @@
           cashWallet: Number(document.getElementById("edCash").value) || 0,
           upgradeWallet: Number(document.getElementById("edUpg").value) || 0,
           trainingPointsPrincipal: Number(document.getElementById("edPts").value) || 0,
-          trainingPointsUpdatedAtMs: [invalid URL]()
+          trainingPointsUpdatedAtMs: Date["now"]()
         });
         setMsg("mEditMsg", `Saved changes for ${activeEditId}.`, "ok");
         loadMembers();
@@ -385,26 +448,29 @@
         if (snap.empty) { tb.innerHTML = '<tr><td colspan="7">No members yet.</td></tr>'; return; }
         tb.innerHTML = "";
         snap.forEach(s => {
-          const m = [invalid URL]();
+          const m = s["data"]();
+          const rowId = s["id"];
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td style="font-weight:700;">${[invalid URL]}</td>
-            <td>${[invalid URL] || "-"}</td>
-            <td>${[invalid URL] || "-"}</td>
-            <td>${m.pan || "-"}</td>
-            <td>${m.leftPv || 0} / ${m.rightPv || 0}</td>
-            <td>₹${Number(m.cashWallet || 0).toFixed(0)}</td>
-            <td><button class="inline sec" data-editm="${[invalid URL]}">Edit</button></td>`;
+            <td style="font-weight:700;">${rowId}</td>
+            <td>${m["name"] || "-"}</td>
+            <td>${m["mobile"] || "-"}</td>
+            <td>${m["pan"] || "-"}</td>
+            <td>${m["leftPv"] || 0} / ${m["rightPv"] || 0}</td>
+            <td>₹${Number(m["cashWallet"] || 0).toFixed(0)}</td>
+            <td><button class="inline sec" data-editm="${rowId}">Edit</button></td>`;
           tb.appendChild(tr);
         });
         tb.querySelectorAll("[data-editm]").forEach(b => b.addEventListener("click", () => {
-          document.getElementById("mSearchId").value = b.dataset.editm;
-          loadMemberIntoEditor(b.dataset.editm);
+          const val = b.getAttribute("data-editm");
+          document.getElementById("mSearchId").value = val;
+          loadMemberIntoEditor(val);
         }));
       } catch (e) { tb.innerHTML = `<tr><td colspan="7">${e.message}</td></tr>`; }
     }
     document.getElementById("btnLoadMembers").addEventListener("click", loadMembers);
 
+    // TRAINING FEE APPROVALS
     async function loadTraining() {
       const tb = document.getElementById("trTbody");
       try {
@@ -412,36 +478,39 @@
         if (snap.empty) { tb.innerHTML = '<tr><td colspan="6">No training requests yet.</td></tr>'; return; }
         tb.innerHTML = "";
         snap.forEach(s => {
-          const d = [invalid URL]();
-          const badge = d.status === "APPROVED" ? `<span class="badge b-ok">APPROVED</span>` : (d.status === "REJECTED" ? `<span class="badge b-used">REJECTED</span>` : `<span class="badge b-pend">PENDING</span>`);
+          const d = s["data"]();
+          const rowId = s["id"];
+          const badge = d["status"] === "APPROVED" ? `<span class="badge b-ok">APPROVED</span>` : (d["status"] === "REJECTED" ? `<span class="badge b-used">REJECTED</span>` : `<span class="badge b-pend">PENDING</span>`);
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td>${d.memberId}</td>
-            <td>${[invalid URL] || "-"}</td>
-            <td>₹${d.amount}</td>
-            <td>${d.utr || "-"}</td>
+            <td>${d["memberId"]}</td>
+            <td>${d["name"] || "-"}</td>
+            <td>₹${d["amount"]}</td>
+            <td>${d["utr"] || "-"}</td>
             <td>${badge}</td>
             <td>
-              ${d.status === "PENDING" ? `<button class="inline sec" data-ok="${[invalid URL]}" data-mid="${d.memberId}" data-amt="${d.amount}">Approve</button><button class="inline warn" data-rej="${[invalid URL]}">Rej</button>` : ""}
-              <button class="inline danger" data-deltr="${s.id}">Del</button>
+              ${d["status"] === "PENDING" ? `<button class="inline sec" data-ok="${rowId}" data-mid="${d["memberId"]}" data-amt="${d["amount"]}">Approve</button><button class="inline warn" data-rej="${rowId}">Rej</button>` : ""}
+              <button class="inline danger" data-deltr="${rowId}">Del</button>
             </td>`;
           tb.appendChild(tr);
         });
         tb.querySelectorAll("[data-ok]").forEach(b => b.addEventListener("click", async () => {
-          const amt = Number(b.dataset.amt) || 0;
-          await updateDoc(doc(fdb, "training_requests", b.dataset.ok), { status: "APPROVED", approvedAt: serverTimestamp() });
-          await updateDoc(doc(fdb, "members", b.dataset.mid), { trainingPointsPrincipal: increment(amt), trainingPointsUpdatedAtMs: [invalid URL]() });
+          const docId = b.getAttribute("data-ok");
+          const mid = b.getAttribute("data-mid");
+          const amt = Number(b.getAttribute("data-amt")) || 0;
+          await updateDoc(doc(fdb, "training_requests", docId), { status: "APPROVED", approvedAt: serverTimestamp() });
+          await updateDoc(doc(fdb, "members", mid), { trainingPointsPrincipal: increment(amt), trainingPointsUpdatedAtMs: Date["now"]() });
           await setDoc(doc(fdb, "stats", "global"), { totalCollection: increment(amt) }, { merge: true });
-          setMsg("trAdminMsg", `Approved ₹${amt} for ${b.dataset.mid}.`, "ok");
+          setMsg("trAdminMsg", `Approved ₹${amt} for ${mid}.`, "ok");
           loadTraining();
         }));
         tb.querySelectorAll("[data-rej]").forEach(b => b.addEventListener("click", async () => {
-          await updateDoc(doc(fdb, "training_requests", b.dataset.rej), { status: "REJECTED" });
+          await updateDoc(doc(fdb, "training_requests", b.getAttribute("data-rej")), { status: "REJECTED" });
           loadTraining();
         }));
         tb.querySelectorAll("[data-deltr]").forEach(b => b.addEventListener("click", async () => {
           if (!confirm("Delete training request?")) return;
-          await deleteDoc(doc(fdb, "training_requests", b.dataset.deltr));
+          await deleteDoc(doc(fdb, "training_requests", b.getAttribute("data-deltr")));
           loadTraining();
         }));
       } catch (e) { tb.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`; }
