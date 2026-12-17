@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magiclifes — Unified Learning, Products & Mobility Portal</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --primary:#0f4c81; --accent:#0ea5a4; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --danger:#dc2626; --ok:#15803d; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:linear-gradient(135deg,#0f4c81,#0ea5a4); color:#fff; padding:18px 16px; }
+    header h1 { margin:0; font-size:22px; }
+    header p { margin:4px 0 0; font-size:13px; opacity:.92; }
+    .container { max-width:960px; margin:0 auto; padding:14px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:14px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; box-shadow:0 2px 8px rgba(15,23,42,.04); }
+    .card h2 { margin:0 0 10px; font-size:17px; color:var(--primary); }
+    label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px; }
+    input,select,button { width:100%; padding:10px 12px; border-radius:10px; font-size:14px; }
+    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:12px; }
+    button.secondary { background:var(--accent); }
+    .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#e0f2fe; color:#0369a1; margin:2px 4px 2px 0; }
+    .result { margin-top:12px; padding:10px 12px; border-radius:10px; font-size:13px; background:#f8fafc; border:1px solid var(--border); }
+    .result.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+    .result.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+    .plan-list { display:grid; gap:8px; margin-top:8px; }
+    .plan-item { padding:10px; border:1px solid var(--border); border-radius:10px; background:#f8fafc; font-size:13px; }
+    footer { text-align:center; font-size:12px; color:var(--muted); padding:20px 12px; }
+  </style>
+</head>
+<body>
+  <header><div class="container" style="padding:0;"><h1>Magiclifes</h1><p>Self Development Training, Products, Franchise & Mobility Portal</p></div></header>
+  <main class="container">
+    <div class="grid">
+      <section class="card">
+        <h2>Member Login / Connection Check</h2>
+        <div class="badge">Cloud Firestore Ready</div><div class="badge">Lakhs-Scale Pagination</div>
+        <label for="loginMobile">Registered Mobile Number (10 digits)</label>
+        <input id="loginMobile" type="tel" maxlength="10" placeholder="e.g. 9876543210" />
+        <label for="loginPlan">Select Active Plan</label>
+        <select id="loginPlan">
+          <option value="CP10">Channel Partner (10 PV)</option>
+          <option value="TR100">Self Development Training (100 PV)</option>
+          <option value="SMPL190">Global SMPL (190 PV)</option>
+        </select>
+        <button id="btnCheckCloud">Test Firestore Connection</button>
+        <div id="cloudStatus" class="result">Status: Ready to test connection with magiclifes-f3ff2.</div>
+      </section>
+      <section class="card">
+        <h2>Ride & Transport Estimator</h2>
+        <div class="badge">1% PV Generated</div><div class="badge">10% Admin Charge</div>
+        <label for="rideType">Service Type</label>
+        <select id="rideType">
+          <option value="RIDE_2W">Two-Wheeler (Max 25 km • Min ₹40 • ₹9/km)</option>
+          <option value="RIDE_4W">Four-Wheeler (Min ₹200 up to 10 km • ₹20/km after)</option>
+        </select>
+        <label for="rideKm">Distance (km)</label>
+        <input id="rideKm" type="number" min="0.5" step="0.5" value="5" />
+        <button class="secondary" id="btnCalcRide">Calculate Fare & PV</button>
+        <div id="rideResult" class="result">Enter distance and tap Calculate.</div>
+      </section>
+    </div>
+    <section class="card" style="margin-top:14px;">
+      <h2>3 Separate Plans (One Portal • Independent IDs)</h2>
+      <div class="plan-list">
+        <div class="plan-item"><strong>CP-10 (Channel Partner):</strong> 10 PV binary plan • Weaker side PV resets to ZERO after session closing • 10% Admin Charge.</div>
+        <div class="plan-item"><strong>TR-100 (Self Development Training):</strong> Educational Training Fee product with growing Points & discretionary Point Closing Reward • Training & Product PV uses Royalty 18% + Direct 4%.</div>
+        <div class="plan-item"><strong>SMPL-190 (Global SMPL):</strong> 190 PV binary plan • Weaker side PV resets to ZERO after session closing • 10% Admin Charge.</div>
+      </div>
+    </section>
+  </main>
+  <footer>Magiclifes Portal • Modular Firebase Architecture (Step 1 Base)</footer>
+  <script type="module">
+    import { db, doc, getDoc, setDoc, serverTimestamp, calculateRideFare } from "./config.js";
+    const cloudStatus = document.getElementById("cloudStatus");
+    document.getElementById("btnCheckCloud").addEventListener("click", async () => {
+      cloudStatus.className = "result"; cloudStatus.textContent = "Checking Firestore connection...";
+      try {
+        const ref = doc(db, "stats", "portal_health");
+        await setDoc(ref, { status: "CONNECTED", portal: "Magiclifes", lastCheckedAt: serverTimestamp() }, { merge: true });
+        const snap = await getDoc(ref);
+        cloudStatus.className = "result ok";
+        cloudStatus.textContent = `Connected! Firestore (magiclifes-f3ff2) live & fast. Doc status: ${snap.data()?.status}`;
+      } catch (err) {
+        cloudStatus.className = "result err";
+        cloudStatus.textContent = `Connection failed: ${err.message}. Check that Firestore Database is created in asia-south1 (Test mode).`;
+      }
+    });
+    const rideResult = document.getElementById("rideResult");
+    document.getElementById("btnCalcRide").addEventListener("click", () => {
+      const res = calculateRideFare(document.getElementById("rideType").value, document.getElementById("rideKm").value);
+      if (res.error) { rideResult.className = "result err"; rideResult.textContent = res.error; return; }
+      rideResult.className = "result ok";
+      rideResult.innerHTML = `<strong>${res.service} (${res.km} km)</strong><br>Total Fare: <strong>₹${res.fare}</strong><br>PV Generated (1%): <strong>${res.pv} PV</strong><br>Admin Charge (10%): <strong>₹${res.adminCharge}</strong><br>Pilot Net Payout: <strong>₹${res.netPartner}</strong>`;
+    });
+  </script>
+</body>
+</html>
