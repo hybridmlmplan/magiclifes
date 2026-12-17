@@ -271,4 +271,53 @@
       catch (e) { setMsg("frMsg", e.message, "err"); }
     });
     document.getElementById("btnTransferStock").addEventListener("click", async () => {
-      const fCode = document.getElementById("trFranchise").value, pId = document.getElementById("trProduct").value, qty = Number(document.getEle
+      const fCode = document.getElementById("trFranchise").value, pId = document.getElementById("trProduct").value, qty = Number(document.getElementById("trQty").value);
+      const prod = cachedProducts.find(x => x.id === pId);
+      if (!fCode || !prod || !qty || qty <= 0) return setMsg("frMsg", "Franchise, Product aur Qty check karein.", "err");
+      if (prod.stockQty < qty) return setMsg("frMsg", `Insufficient stock (${prod.stockQty} available).`, "err");
+      const taxableValue = Number((prod.associatePrice * qty).toFixed(2)), gstAmount = Number(((taxableValue * prod.gstRatePct) / 100).toFixed(2));
+      const totalAmount = Number((taxableValue + gstAmount).toFixed(2)), totalPv = Number((prod.pv * qty).toFixed(2));
+      try {
+        await updateDoc(doc(db, "products", pId), { stockQty: increment(-qty) });
+        const ref = await addDoc(collection(db, "franchise_stock_ledger"), { franchiseCode: fCode, productId: pId, productName: prod.name, qty, taxableValue, gstRatePct: prod.gstRatePct, gstAmount, totalAmount, totalPv, createdAt: serverTimestamp() });
+        await addDoc(collection(db, "gst_ledger"), { sourceType: "FRANCHISE_SUPPLY", hsnSac: prod.hsn || "NA", taxableValue, gstRatePct: prod.gstRatePct, gstAmount, refId: ref.id, createdAt: serverTimestamp() });
+        await setDoc(doc(db, "stats", "global"), { totalCollection: increment(totalAmount), totalGstLiability: increment(gstAmount) }, { merge: true });
+        setMsg("frMsg", `Transferred ${qty} x ${prod.name} to ${fCode}. Bill: ₹${totalAmount} (incl. GST ₹${gstAmount})`, "ok");
+        loadProducts(); loadStockBills(); loadStats(); loadTax();
+      } catch (e) { setMsg("frMsg", e.message, "err"); }
+    });
+    async function loadPilots() {
+      const snap = await getDocs(query(collection(db, "pilots"), orderBy("createdAt", "desc"), limit(PAGE)));
+      const tb = document.getElementById("pilotTbody"); tb.innerHTML = "";
+      if (snap.empty) { tb.innerHTML = '<tr><td colspan="7">No pilot applications yet.</td></tr>'; return; }
+      snap.forEach(s => {
+        const p = s.data();
+        tb.innerHTML += `<tr><td>${p.name}</td><td>${p.mobile}</td><td>${p.vehicleType} • ${p.vehicleNo}</td><td>${p.dlNo}</td><td>${p.pan}</td><td><span class="badge ${p.status}">${p.status}</span></td><td class="no-print"><button class="inline ok" data-act="APPROVED" data-id="${s.id}">Approve</button> <button class="inline danger" data-act="REJECTED" data-id="${s.id}">Reject</button></td></tr>`;
+      });
+      tb.querySelectorAll("button[data-id]").forEach(b => b.addEventListener("click", async () => {
+        await updateDoc(doc(db, "pilots", b.dataset.id), { status: b.dataset.act, updatedAt: serverTimestamp() });
+        setMsg("pilotMsg", `Pilot marked ${b.dataset.act}.`, "ok"); loadPilots();
+      }));
+    }
+    document.getElementById("btnAddPilot").addEventListener("click", async () => {
+      const name = document.getElementById("plName").value.trim(), mobile = document.getElementById("plMobile").value.trim();
+      const vehicleType = document.getElementById("plType").value, vehicleNo = document.getElementById("plVeh").value.trim().toUpperCase();
+      const dlNo = document.getElementById("plDl").value.trim().toUpperCase(), pan = document.getElementById("plPan").value.trim().toUpperCase();
+      if (!name || mobile.length !== 10 || !dlNo) return setMsg("pilotMsg", "Name, Mobile aur DL No. zaroori hai.", "err");
+      try { await addDoc(collection(db, "pilots"), { name, mobile, vehicleType, vehicleNo, dlNo, pan, status: "PENDING", createdAt: serverTimestamp() }); setMsg("pilotMsg", `Pilot ${name} submitted.`, "ok"); loadPilots(); }
+      catch (e) { setMsg("pilotMsg", e.message, "err"); }
+    });
+    async function loadTax() {
+      const gSnap = await getDocs(query(collection(db, "gst_ledger"), orderBy("createdAt", "desc"), limit(PAGE)));
+      const gTb = document.getElementById("gstTbody"); gTb.innerHTML = "";
+      if (gSnap.empty) gTb.innerHTML = '<tr><td colspan="6">No GST entries yet.</td></tr>';
+      gSnap.forEach(s => { const g = s.data(); gTb.innerHTML += `<tr><td>${g.sourceType}</td><td>${g.hsnSac}</td><td>₹${g.taxableValue}</td><td>${g.gstRatePct}%</td><td>₹${g.gstAmount}</td><td>${(g.refId||"").slice(0,8)}</td></tr>`; });
+      const tSnap = await getDocs(query(collection(db, "tds_ledger"), orderBy("createdAt", "desc"), limit(PAGE)));
+      const tTb = document.getElementById("tdsTbody"); tTb.innerHTML = "";
+      if (tSnap.empty) tTb.innerHTML = '<tr><td colspan="6">No TDS entries yet.</td></tr>';
+      tSnap.forEach(s => { const t = s.data(); tTb.innerHTML += `<tr><td>${t.pan}</td><td>${t.memberId}</td><td>₹${t.gross}</td><td>₹${t.adminCharge}</td><td>₹${t.tds}</td><td>₹${t.net}</td></tr>`; });
+    }
+    loadStats(); loadProducts(); loadFranchises(); loadStockBills(); loadPilots(); loadTax();
+  </script>
+</body>
+</html>
