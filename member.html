@@ -1,1 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magiclifes — Member Panel</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --primary:#0f4c81; --accent:#0ea5a4; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --warn:#b45309; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:linear-gradient(135deg,#0f4c81,#0ea5a4); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    header h1 { margin:0; font-size:19px; }
+    header a { color:#e0f2fe; font-size:12px; text-decoration:none; }
+    .container { max-width:960px; margin:0 auto; padding:12px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(15,23,42,.04); }
+    .card h2 { margin:0 0 10px; font-size:16px; color:var(--primary); }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:8px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:8px; }
+    .kpi { background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:10px; }
+    .kpi .lbl { font-size:11px; color:var(--muted); font-weight:600; }
+    .kpi .val { font-size:17px; font-weight:700; margin-top:2px; }
+    .kpi.accent { background:#f0fdfa; border-color:#99f6e4; }
+    .kpi.accent .val { color:#0f766e; }
+    label { display:block; font-size:11px; font-weight:600; color:var(--muted); margin:7px 0 3px; }
+    input,select,button { width:100%; padding:9px 11px; border-radius:9px; font-size:13px; }
+    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:10px; }
+    button.sec { background:var(--accent); }
+    button.warn { background:var(--warn); }
+    button.inline { width:auto; margin:0; padding:6px 10px; font-size:12px; }
+    .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); }
+    .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+    .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+    .tbl-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:480px; }
+    th,td { border-bottom:1px solid var(--border); padding:6px 5px; text-align:left; }
+    th { background:#f8fafc; color:var(--muted); }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Magiclifes — Member Panel</h1>
+      <div style="font-size:11px;opacity:.9;">3 Separate Plan IDs • Self Development Training • Reward Points</div>
+    </div>
+    <a href="./index.html">← Home Portal</a>
+  </header>
+  <main class="container">
+    <div id="authBox">
+      <div class="card">
+        <h2>Member Login (Existing Plan ID)</h2>
+        <div class="grid2">
+          <div><label>Plan ID (e.g. CP1001, TR1001, SMPL1001)</label><input id="loginId" placeholder="Enter your Plan ID" /></div>
+          <div><label>Registered Mobile (10 digits)</label><input id="loginMobile" maxlength="10" placeholder="10-digit mobile" /></div>
+        </div>
+        <button id="btnLogin">Open My Dashboard</button>
+        <div id="loginMsg" class="msg">Enter your Plan ID and Mobile to login.</div>
+      </div>
+      <div class="card">
+        <h2>New Member Joining (Separate ID Per Plan)</h2>
+        <div class="grid2">
+          <div><label>Select Plan</label><select id="jPlan"><option value="CP10">Channel Partner (10 PV)</option><option value="TR100">Self Development Training (100 PV)</option><option value="SMPL190">Global SMPL (190 PV)</option></select></div>
+          <div><label>Full Name</label><input id="jName" placeholder="Full Name" /></div>
+          <div><label>Mobile (10 digits)</label><input id="jMobile" maxlength="10" placeholder="10 digits" /></div>
+          <div><label>PAN Number</label><input id="jPan" maxlength="10" placeholder="ABCDE1234F" /></div>
+          <div><label>Sponsor ID (optional for root)</label><input id="jSponsor" placeholder="e.g. CP1001" /></div>
+          <div><label>Parent ID (placement)</label><input id="jParent" placeholder="e.g. CP1001" /></div>
+          <div><label>Placement Side</label><select id="jSide"><option value="LEFT">LEFT</option><option value="RIGHT">RIGHT</option></select></div>
+          <div><label>UTR / Payment Ref (optional)</label><input id="jUtr" placeholder="UPI/UTR reference" /></div>
+        </div>
+        <button class="sec" id="btnJoin">Create New Plan ID</button>
+        <div id="joinMsg" class="msg">Har plan ka alag unique ID generate hoga (CP / TR / SMPL).</div>
+      </div>
+    </div>
+    <div id="dashBox" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div><h2 id="mWelcome" style="margin:0;">Member Dashboard</h2><div id="mSub" style="font-size:12px;color:var(--muted);"></div></div>
+          <button class="inline warn" id="btnLogout">Logout</button>
+        </div>
+        <div class="kpis" style="margin-top:10px;">
+          <div class="kpi"><div class="lbl">Plan ID</div><div class="val" id="kId">-</div></div>
+          <div class="kpi"><div class="lbl">Left PV (Current)</div><div class="val" id="kLpv">0</div></div>
+          <div class="kpi"><div class="lbl">Right PV (Current)</div><div class="val" id="kRpv">0</div></div>
+          <div class="kpi"><div class="lbl">Cash Wallet</div><div class="val" id="kCash">₹0.00</div></div>
+          <div class="kpi"><div class="lbl">Upgrade Wallet</div><div class="val" id="kUpg">₹0.00</div></div>
+          <div class="kpi accent"><div class="lbl">Training Points (Live)</div><div class="val" id="kPts">0.00</div></div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:8px;">Weaker side PV becomes ZERO after session closing. 10% Admin Charge applies to payouts.</div>
+      </div>
+      <div class="card">
+        <h2>Self Development Training Fee & Reward Points</h2>
+        <div class="grid2">
+          <div><label>Training Fee Amount (₹1 = 1 PV & Point)</label><input id="trAmt" type="number" min="1" placeholder="e.g. 500" /></div>
+          <div><label>Payment UTR / Reference</label><input id="trUtr" placeholder="UPI/UTR number" /></div>
+        </div>
+        <button class="sec" id="btnSubmitTraining">Submit Training Fee Request</button>
+        <div id="trMsg" class="msg">Training PV par Royalty 18% + Direct 4% formula lagu hota hai. Reward Points samay ke sath badhte rehte hain.</div>
+      </div>
+      <div class="card">
+        <h2>My TDS & Payout Statement (Latest 25)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>PAN</th><th>Gross ₹</th><th>10% Admin ₹</th><th>TDS ₹</th><th>Net ₹</th></tr></thead><tbody id="myTdsTbody"><tr><td colspan="5">No entries yet.</td></tr></tbody></table></div>
+      </div>
+    </div>
+  </main>
+  <script type="module">
+    import { app, PORTAL_CONFIG, calculateCompoundedPoints } from "./config.js";
+    import { getFirestore, collection, doc, getDoc, setDoc, addDoc, query, where, orderBy, limit, getDocs, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    const fdb = getFirestore(app), PAGE = PORTAL_CONFIG.pageSize || 25;
+    let activeMember = null;
+    const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+    const planPrefix = (code) => code === "CP10" ? "CP" : (code === "TR100" ? "TR" : "SMPL");
+    document.getElementById("btnJoin").addEventListener("click", async () => {
+      const planCode = document.getElementById("jPlan").value, name = document.getElementById("jName").value.trim();
+      const mobile = document.getElementById("jMobile").value.trim(), pan = document.getElementById("jPan").value.trim().toUpperCase();
+      const sponsorId = document.getElementById("jSponsor").value.trim().toUpperCase(), parentId = document.getElementById("jParent").value.trim().toUpperCase();
+      const side = document.getElementById("jSide").value, utr = document.getElementById("jUtr").value.trim();
+      if (!name || mobile.length !== 10) return setMsg("joinMsg", "Naam aur 10-digit mobile zaroori hai.", "err");
+      try {
+        const counterRef = doc(fdb, "counters", planCode);
+        await setDoc(counterRef, { seq: increment(1) }, { merge: true });
+        const cSnap = await getDoc(counterRef);
+        const displayId = `${planPrefix(planCode)}${1000 + Number(cSnap.data()?.seq || 1)}`;
+        await setDoc(doc(fdb, "members", displayId), { displayId, planCode, name, mobile, pan, sponsorId, parentId, placement: side, utr, leftPv: 0, rightPv: 0, totalLeftPv: 0, totalRightPv: 0, cashWallet: 0, upgradeWallet: 0, trainingPointsPrincipal: 0, trainingPointsUpdatedAtMs: Date.now(), status: "ACTIVE", createdAt: serverTimestamp() });
+        await setDoc(doc(fdb, "users", mobile), { name, mobile, pan, updatedAt: serverTimestamp() }, { merge: true });
+        await setDoc(doc(fdb, "stats", "global"), { totalMembers: increment(1) }, { merge: true });
+        setMsg("joinMsg", `Joining Success! Aapka naya Plan ID: ${displayId} (save kar lein).`, "ok");
+        document.getElementById("loginId").value = displayId; document.getElementById("loginMobile").value = mobile;
+      } catch (e) { setMsg("joinMsg", e.message, "err"); }
+    });
+    document.getElementById("btnLogin").addEventListener("click", async () => {
+      const id = document.getElementById("loginId").value.trim().toUpperCase(), mobile = document.getElementById("loginMobile").value.trim();
+      if (!id || mobile.length !== 10) return setMsg("loginMsg", "Plan ID aur 10-digit mobile dalein.", "err");
+      const snap = await getDoc(doc(fdb, "members", id));
+      if (!snap.exists()) return setMsg("loginMsg", "Plan ID nahi mila.", "err");
+      const m = snap.data(); if (m.mobile !== mobile) return setMsg("loginMsg", "Mobile number match nahi hua.", "err");
+      activeMember = m; renderDashboard();
+    });
+    document.getElementById("btnLogout").addEventListener("click", () => { activeMember = null; document.getElementById("dashBox").classList.add("hidden"); document.getElementById("authBox").classList.remove("hidden"); });
+    async function renderDashboard() {
+      const m = activeMember;
+      document.getElementById("authBox").classList.add("hidden"); document.getElementById("dashBox").classList.remove("hidden");
+      document.getElementById("mWelcome").textContent = `${m.name} (${m.planCode})`;
+      document.getElementById("mSub").textContent = `Sponsor: ${m.sponsorId || "ROOT"} • Parent: ${m.parentId || "ROOT"} (${m.placement || "-"}) • PAN: ${m.pan || "NA"}`;
+      document.getElementById("kId").textContent = m.displayId; document.getElementById("kLpv").textContent = m.leftPv || 0; document.getElementById("kRpv").textContent = m.rightPv || 0;
+      document.getElementById("kCash").textContent = "₹" + Number(m.cashWallet || 0).toFixed(2); document.getElementById("kUpg").textContent = "₹" + Number(m.upgradeWallet || 0).toFixed(2);
+      const days = Math.max(0, (Date.now() - Number(m.trainingPointsUpdatedAtMs || Date.now())) / 86400000);
+      document.getElementById("kPts").textContent = calculateCompoundedPoints(m.trainingPointsPrincipal || 0, days).toFixed(2);
+      try {
+        const snap = await getDocs(query(collection(fdb, "tds_ledger"), where("memberId", "==", m.displayId), orderBy("createdAt", "desc"), limit(PAGE)));
+        const tb = document.getElementById("myTdsTbody"); tb.innerHTML = "";
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="5">No TDS entries yet.</td></tr>'; return; }
+        snap.forEach(s => { const t = s.data(); tb.innerHTML += `<tr><td>${t.pan}</td><td>₹${t.gross}</td><td>₹${t.adminCharge}</td><td>₹${t.tds}</td><td>₹${t.net}</td></tr>`; });
+      } catch (_) { document.getElementById("myTdsTbody").innerHTML = '<tr><td colspan="5">TDS list ready (Firestore index banne par auto dikhegi).</td></tr>'; }
+    }
+    document.getElementById("btnSubmitTraining").addEventListener("click", async () => {
+      if (!activeMember) return;
+      const amt = Number(document.getElementById("trAmt").value), utr = document.getElementById("trUtr").value.trim();
+      if (!amt || amt <= 0) return setMsg("trMsg", "Sahi amount dalein.", "err");
+      await addDoc(collection(fdb, "training_requests"), { memberId: activeMember.displayId, name: activeMember.name, mobile: activeMember.mobile, amount: amt, pv: amt, points: amt, utr, status: "PENDING", createdAt: serverTimestamp() });
+      document.getElementById("trAmt").value = ""; document.getElementById("trUtr").value = "";
+      setMsg("trMsg", `₹${amt} Training Fee request submit ho gayi. Admin approval ke baad Points & PV add ho jayenge.`, "ok");
+    });
+  </script>
+</body>
+  </html>
 
