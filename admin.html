@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magiclifes — Admin & Finance Panel</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --primary:#0f4c81; --accent:#0ea5a4; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --warn:#b45309; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:linear-gradient(135deg,#0f4c81,#1e293b); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    header h1 { margin:0; font-size:19px; }
+    header a { color:#bae6fd; font-size:12px; text-decoration:none; }
+    .container { max-width:1040px; margin:0 auto; padding:12px; }
+    .tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; margin-bottom:12px; }
+    .tab-btn { flex:0 0 auto; border:1px solid var(--border); background:#fff; color:var(--text); padding:8px 13px; border-radius:999px; font-size:13px; font-weight:600; cursor:pointer; }
+    .tab-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .panel { display:none; }
+    .panel.active { display:block; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(15,23,42,.04); }
+    .card h2 { margin:0 0 10px; font-size:16px; color:var(--primary); }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; }
+    .kpi { background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:10px; }
+    .kpi .lbl { font-size:11px; color:var(--muted); font-weight:600; }
+    .kpi .val { font-size:18px; font-weight:700; margin-top:2px; color:var(--text); }
+    .kpi.profit { background:#f0fdf4; border-color:#bbf7d0; }
+    .kpi.profit .val { color:var(--ok); }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:8px; }
+    label { display:block; font-size:11px; font-weight:600; color:var(--muted); margin:8px 0 3px; }
+    input,select,button { width:100%; padding:9px 11px; border-radius:9px; font-size:13px; }
+    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:10px; }
+    button.sec { background:var(--accent); }
+    button.ok { background:var(--ok); }
+    button.danger { background:var(--danger); }
+    button.inline { width:auto; margin:0; padding:6px 10px; font-size:12px; }
+    .tbl-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:520px; }
+    th,td { border-bottom:1px solid var(--border); padding:7px 6px; text-align:left; }
+    th { background:#f8fafc; color:var(--muted); font-weight:700; }
+    .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); }
+    .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+    .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+    .badge { display:inline-block; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:700; background:#e2e8f0; }
+    .badge.APPROVED { background:#dcfce7; color:var(--ok); }
+    .badge.PENDING { background:#fef3c7; color:var(--warn); }
+    .badge.REJECTED { background:#fee2e2; color:var(--danger); }
+    .print-bar { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    @media print {
+      header, .tabs, .no-print { display:none !important; }
+      body { background:#fff; }
+      .card { box-shadow:none; border:1px solid #ccc; }
+      .panel { display:none !important; }
+      .panel.active { display:block !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Magiclifes — Admin & Finance Panel</h1>
+      <div style="font-size:11px;opacity:.85;">Cloud Firestore (magiclifes-f3ff2) • 10% Admin Charge • Paginated</div>
+    </div>
+    <a href="./index.html">← Home Portal</a>
+  </header>
+  <main class="container">
+    <nav class="tabs no-print">
+      <button class="tab-btn active" data-tab="overview">Overview & Profit</button>
+      <button class="tab-btn" data-tab="products">Products & GST</button>
+      <button class="tab-btn" data-tab="franchise">Franchise Supply</button>
+      <button class="tab-btn" data-tab="pilots">Pilots (DL/ID)</button>
+      <button class="tab-btn" data-tab="tax">GST & PAN-TDS Print</button>
+    </nav>
+    <section id="tab-overview" class="panel active">
+      <div class="card">
+        <h2>Admin Net Profit Dashboard (Live Counters)</h2>
+        <div class="kpis">
+          <div class="kpi"><div class="lbl">Total Collection</div><div class="val" id="kCol">₹0</div></div>
+          <div class="kpi"><div class="lbl">GST Liability</div><div class="val" id="kGst">₹0</div></div>
+          <div class="kpi"><div class="lbl">10% Admin Charge</div><div class="val" id="kAdm">₹0</div></div>
+          <div class="kpi"><div class="lbl">TDS Deducted</div><div class="val" id="kTds">₹0</div></div>
+          <div class="kpi"><div class="lbl">Total Payouts + Pilot</div><div class="val" id="kPay">₹0</div></div>
+          <div class="kpi"><div class="lbl">Operating Expenses</div><div class="val" id="kExp">₹0</div></div>
+          <div class="kpi profit"><div class="lbl">Net Admin Profit</div><div class="val" id="kNet">₹0</div></div>
+        </div>
+        <div class="print-bar no-print">
+          <button class="inline" id="btnRefreshStats">Refresh Counters</button>
+          <button class="inline sec" onclick="window.print()">Print Profit Report</button>
+        </div>
+      </div>
+      <div class="card no-print">
+        <h2>3-Plan Session Controls & Expense Entry</h2>
+        <div class="grid2">
+          <div>
+            <label>Portal 9 PM Session Control</label>
+            <select id="portalMode">
+              <option value="OPEN">OPEN (All Members Panel Active)</option>
+              <option value="AUTO_9PM">AUTO CLOSE (6 AM - 9 PM)</option>
+              <option value="CLOSED">CLOSED (Maintenance)</option>
+            </select>
+            <button class="sec" id="btnSaveMode">Save Portal Mode</button>
+          </div>
+          <div>
+            <label>Add Operating Expense (₹)</label>
+            <input id="expAmt" type="number" min="1" placeholder="e.g. 1500" />
+            <input id="expNote" type="text" placeholder="Note (e.g. Server / Office)" style="margin-top:6px;" />
+            <button id="btnAddExpense">Record Expense</button>
+          </div>
+        </div>
+        <div id="overviewMsg" class="msg">Ready. Note: Public launch se pehle Firebase Auth & strict Firestore Rules zaroor lagayein.</div>
+      </div>
+    </section>
+    <section id="tab-products" class="panel">
+      <div class="card no-print">
+        <h2>Add Product (Associate Price %, PV & Fixed GST %)</h2>
+        <div class="grid2">
+          <div><label>SKU / Code</label><input id="pSku" placeholder="e.g. ML-001" /></div>
+          <div><label>Product Name</label><input id="pName" placeholder="e.g. Self Development Book" /></div>
+          <div><label>Category</label><select id="pCat"><option value="Training">Self Development Training</option><option value="Health">Health & Wellness</option><option value="FMCG">FMCG / Daily Use</option><option value="Personal Care">Personal Care</option><option value="Home Care">Home Care</option></select></div>
+          <div><label>HSN / SAC Code</label><input id="pHsn" placeholder="e.g. 9992 / 3004" /></div>
+          <div><label>MRP (₹)</label><input id="pMrp" type="number" min="1" step="0.01" placeholder="1000" /></div>
+          <div><label>Associate Price (%)</label><input id="pAssocPct" type="number" min="1" max="100" step="0.1" value="80" /></div>
+          <div><label>PV Value</label><input id="pPv" type="number" min="0" step="0.01" placeholder="100" /></div>
+          <div><label>Fixed GST (%)</label><input id="pGst" type="number" min="0" max="28" step="0.1" value="18" /></div>
+          <div><label>Admin Stock Qty</label><input id="pStock" type="number" min="0" value="100" /></div>
+        </div>
+        <button id="btnAddProduct">Save Product (Royalty 18% + Direct 4%)</button>
+        <div id="prodMsg" class="msg">Fill product details and tap Save.</div>
+      </div>
+      <div class="card">
+        <h2>Products List (Latest 25)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>SKU</th><th>Name</th><th>Cat</th><th>MRP</th><th>Assoc %</th><th>Assoc ₹</th><th>PV</th><th>GST%</th><th>Stock</th></tr></thead><tbody id="prodTbody"><tr><td colspan="9">Loading...</td></tr></tbody></table></div>
+      </div>
+    </section>
+    <section id="tab-franchise" class="panel">
+      <div class="card no-print">
+        <h2>Create Franchise Holder</h2>
+        <div class="grid2">
+          <div><label>Franchise Code</label><input id="fCode" placeholder="e.g. FR-RKL-01" /></div>
+          <div><label>Owner Name</label><input id="fName" placeholder="Full Name" /></div>
+          <div><label>Mobile</label><input id="fMobile" maxlength="10" placeholder="10 digits" /></div>
+          <div><label>City / Territory</label><input id="fCity" placeholder="e.g. Rourkela" /></div>
+          <div><label>GSTIN (optional)</label><input id="fGstin" placeholder="GSTIN if registered" /></div>
+        </div>
+        <button id="btnAddFranchise">Register Franchise</button>
+      </div>
+      <div class="card no-print">
+        <h2>Admin → Franchise Stock Transfer & GST Bill</h2>
+        <div class="grid2">
+          <div><label>Franchise Code</label><select id="trFranchise"></select></div>
+          <div><label>Product</label><select id="trProduct"></select></div>
+          <div><label>Qty</label><input id="trQty" type="number" min="1" value="10" /></div>
+        </div>
+        <button class="sec" id="btnTransferStock">Transfer Stock & Generate GST Ledger</button>
+        <div id="frMsg" class="msg">Select franchise and product to issue stock.</div>
+      </div>
+      <div class="card">
+        <h2>Recent Franchise Stock Bills (Latest 25)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>Franchise</th><th>Product</th><th>Qty</th><th>Taxable ₹</th><th>GST ₹</th><th>Total ₹</th><th>PV</th></tr></thead><tbody id="frTbody"><tr><td colspan="7">Loading...</td></tr></tbody></table></div>
+      </div>
+    </section>
+    <section id="tab-pilots" class="panel">
+      <div class="card no-print">
+        <h2>Add / Test Pilot Entry (DL, RC & PAN)</h2>
+        <div class="grid2">
+          <div><label>Pilot Name</label><input id="plName" placeholder="Full Name" /></div>
+          <div><label>Mobile</label><input id="plMobile" maxlength="10" placeholder="10 digits" /></div>
+          <div><label>Vehicle Type</label><select id="plType"><option value="2W">Two-Wheeler (2W)</option><option value="4W">Four-Wheeler (4W)</option></select></div>
+          <div><label>Vehicle No.</label><input id="plVeh" placeholder="e.g. OD14AB1234" /></div>
+          <div><label>Driving Licence No.</label><input id="plDl" placeholder="DL Number" /></div>
+          <div><label>PAN Number</label><input id="plPan" maxlength="10" placeholder="ABCDE1234F" /></div>
+        </div>
+        <button id="btnAddPilot">Submit Pilot (Pending Approval)</button>
+        <div id="pilotMsg" class="msg">New pilots start as PENDING until Admin approves.</div>
+      </div>
+      <div class="card">
+        <h2>Pilot Verification Queue (Latest 25)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Mobile</th><th>Type/Veh</th><th>DL No.</th><th>PAN</th><th>Status</th><th class="no-print">Action</th></tr></thead><tbody id="pilotTbody"><tr><td colspan="7">Loading...</td></tr></tbody></table></div>
+      </div>
+    </section>
+    <section id="tab-tax" class="panel">
+      <div class="card">
+        <h2>GST Deposit Report (Latest 25)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>Source</th><th>HSN/SAC</th><th>Taxable ₹</th><th>GST %</th><th>GST ₹</th><th>Ref</th></tr></thead><tbody id="gstTbody"><tr><td colspan="6">Loading...</td></tr></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>PAN-wise TDS Report — Challan 281 Prep (Latest 25)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>PAN No.</th><th>Member ID</th><th>Gross ₹</th><th>10% Admin ₹</th><th>TDS ₹</th><th>Net ₹</th></tr></thead><tbody id="tdsTbody"><tr><td colspan="6">Loading...</td></tr></tbody></table></div>
+        <div class="print-bar no-print"><button class="inline sec" onclick="window.print()">Print GST & PAN-TDS Sheet</button></div>
+      </div>
+    </section>
+  </main>
+  <script type="module">
+    import { db, PORTAL_CONFIG, collection, doc, getDoc, setDoc, updateDoc, addDoc, query, orderBy, limit, getDocs, increment, serverTimestamp } from "./config.js";
+    const PAGE = PORTAL_CONFIG.pageSize || 25;
+    const fmt = (n) => "₹" + Number(n || 0).toFixed(2);
+    const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active"); document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+    async function loadStats() {
+      const snap = await getDoc(doc(db, "stats", "global"));
+      const d = snap.exists() ? snap.data() : {};
+      const col = Number(d.totalCollection || 0), gst = Number(d.totalGstLiability || 0), adm = Number(d.totalAdminCharge10Pct || 0);
+      const tds = Number(d.totalTds || 0), pay = Number(d.totalPayouts || 0), exp = Number(d.totalExpenses || 0);
+      document.getElementById("kCol").textContent = fmt(col); document.getElementById("kGst").textContent = fmt(gst);
+      document.getElementById("kAdm").textContent = fmt(adm); document.getElementById("kTds").textContent = fmt(tds);
+      document.getElementById("kPay").textContent = fmt(pay); document.getElementById("kExp").textContent = fmt(exp);
+      document.getElementById("kNet").textContent = fmt(col - gst - pay - exp);
+    }
+    document.getElementById("btnRefreshStats").addEventListener("click", loadStats);
+    document.getElementById("btnSaveMode").addEventListener("click", async () => {
+      try { await setDoc(doc(db, "settings", "portal"), { mode: document.getElementById("portalMode").value, updatedAt: serverTimestamp() }, { merge: true }); setMsg("overviewMsg", "Portal mode saved.", "ok"); }
+      catch (e) { setMsg("overviewMsg", e.message, "err"); }
+    });
+    document.getElementById("btnAddExpense").addEventListener("click", async () => {
+      const amt = Number(document.getElementById("expAmt").value), note = document.getElementById("expNote").value.trim() || "Operating Expense";
+      if (!amt || amt <= 0) return setMsg("overviewMsg", "Valid expense amount dalein.", "err");
+      try {
+        await addDoc(collection(db, "expenses"), { amount: amt, note, createdAt: serverTimestamp() });
+        await setDoc(doc(db, "stats", "global"), { totalExpenses: increment(amt) }, { merge: true });
+        document.getElementById("expAmt").value = ""; document.getElementById("expNote").value = "";
+        setMsg("overviewMsg", `Expense ₹${amt} recorded.`, "ok"); loadStats();
+      } catch (e) { setMsg("overviewMsg", e.message, "err"); }
+    });
+    let cachedProducts = [];
+    async function loadProducts() {
+      const snap = await getDocs(query(collection(db, "products"), orderBy("createdAt", "desc"), limit(PAGE)));
+      cachedProducts = []; const tb = document.getElementById("prodTbody"), sel = document.getElementById("trProduct");
+      tb.innerHTML = ""; sel.innerHTML = "";
+      if (snap.empty) { tb.innerHTML = '<tr><td colspan="9">No products yet.</td></tr>'; return; }
+      snap.forEach(s => {
+        const p = { id: s.id, ...s.data() }; cachedProducts.push(p);
+        tb.innerHTML += `<tr><td>${p.sku}</td><td>${p.name}</td><td>${p.category}</td><td>₹${p.mrp}</td><td>${p.associatePricePct}%</td><td>₹${p.associatePrice}</td><td>${p.pv}</td><td>${p.gstRatePct}%</td><td>${p.stockQty}</td></tr>`;
+        sel.innerHTML += `<option value="${p.id}">${p.sku} — ${p.name} (Stock: ${p.stockQty})</option>`;
+      });
+    }
+    document.getElementById("btnAddProduct").addEventListener("click", async () => {
+      const sku = document.getElementById("pSku").value.trim().toUpperCase(), name = document.getElementById("pName").value.trim();
+      const category = document.getElementById("pCat").value, hsn = document.getElementById("pHsn").value.trim() || "NA";
+      const mrp = Number(document.getElementById("pMrp").value), associatePricePct = Number(document.getElementById("pAssocPct").value);
+      const pv = Number(document.getElementById("pPv").value), gstRatePct = Number(document.getElementById("pGst").value);
+      const stockQty = Number(document.getElementById("pStock").value || 0);
+      if (!sku || !name || !mrp) return setMsg("prodMsg", "SKU, Name aur MRP zaroori hai.", "err");
+      const associatePrice = Number(((mrp * associatePricePct) / 100).toFixed(2));
+      try {
+        await setDoc(doc(db, "products", sku), { sku, name, category, hsn, mrp, associatePricePct, associatePrice, pv, gstRatePct, stockQty, formula: "ROYALTY_18_DIRECT_4", isActive: true, createdAt: serverTimestamp() });
+        setMsg("prodMsg", `Product ${sku} saved! Associate Price: ₹${associatePrice}`, "ok"); loadProducts();
+      } catch (e) { setMsg("prodMsg", e.message, "err"); }
+    });
+    async function loadFranchises() {
+      const snap = await getDocs(query(collection(db, "franchises"), orderBy("createdAt", "desc"), limit(PAGE)));
+      const sel = document.getElementById("trFranchise"); sel.innerHTML = "";
+      snap.forEach(s => { const f = s.data(); sel.innerHTML += `<option value="${s.id}">${f.code} — ${f.name} (${f.city})</option>`; });
+    }
+    async function loadStockBills() {
+      const snap = await getDocs(query(collection(db, "franchise_stock_ledger"), orderBy("createdAt", "desc"), limit(PAGE)));
+      const tb = document.getElementById("frTbody"); tb.innerHTML = "";
+      if (snap.empty) { tb.innerHTML = '<tr><td colspan="7">No stock transfers yet.</td></tr>'; return; }
+      snap.forEach(s => { const b = s.data(); tb.innerHTML += `<tr><td>${b.franchiseCode}</td><td>${b.productName}</td><td>${b.qty}</td><td>₹${b.taxableValue}</td><td>₹${b.gstAmount}</td><td>₹${b.totalAmount}</td><td>${b.totalPv}</td></tr>`; });
+    }
+    document.getElementById("btnAddFranchise").addEventListener("click", async () => {
+      const code = document.getElementById("fCode").value.trim().toUpperCase(), name = document.getElementById("fName").value.trim();
+      const mobile = document.getElementById("fMobile").value.trim(), city = document.getElementById("fCity").value.trim(), gstin = document.getElementById("fGstin").value.trim().toUpperCase();
+      if (!code || !name || mobile.length !== 10) return setMsg("frMsg", "Code, Name aur 10-digit mobile dalein.", "err");
+      try { await setDoc(doc(db, "franchises", code), { code, name, mobile, city, gstin, status: "ACTIVE", createdAt: serverTimestamp() }); setMsg("frMsg", `Franchise ${code} registered.`, "ok"); loadFranchises(); }
+      catch (e) { setMsg("frMsg", e.message, "err"); }
+    });
+    document.getElementById("btnTransferStock").addEventListener("click", async () => {
+      const fCode = document.getElementById("trFranchise").value, pId = document.getElementById("trProduct").value, qty = Number(document.getEle
