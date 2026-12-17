@@ -58,7 +58,7 @@
         <div id="loginMsg" class="msg">Enter your Plan ID and Mobile to login.</div>
       </div>
       <div class="card">
-        <h2>New Member Joining (Separate ID Per Plan)</h2>
+        <h2>New Member Joining (E-PIN Required)</h2>
         <div class="grid2">
           <div><label>Select Plan</label><select id="jPlan"><option value="CP10">Channel Partner (10 PV)</option><option value="TR100">Self Development Training (100 PV)</option><option value="SMPL190">Global SMPL (190 PV)</option></select></div>
           <div><label>Full Name</label><input id="jName" placeholder="Full Name" /></div>
@@ -67,10 +67,10 @@
           <div><label>Sponsor ID (optional for root)</label><input id="jSponsor" placeholder="e.g. CP1001" /></div>
           <div><label>Parent ID (placement)</label><input id="jParent" placeholder="e.g. CP1001" /></div>
           <div><label>Placement Side</label><select id="jSide"><option value="LEFT">LEFT</option><option value="RIGHT">RIGHT</option></select></div>
-          <div><label>UTR / Payment Ref (optional)</label><input id="jUtr" placeholder="UPI/UTR reference" /></div>
+          <div><label>E-PIN Code * (Required)</label><input id="jEpin" placeholder="e.g. CP-AB12CD" /></div>
         </div>
         <button class="sec" id="btnJoin">Create New Plan ID</button>
-        <div id="joinMsg" class="msg">Har plan ka alag unique ID generate hoga (CP / TR / SMPL).</div>
+        <div id="joinMsg" class="msg">Har plan ka alag unique ID E-PIN se generate hoga (CP / TR / SMPL).</div>
       </div>
     </div>
     <div id="dashBox" class="hidden">
@@ -106,7 +106,7 @@
   </main>
   <script type="module">
     import { app, PORTAL_CONFIG, calculateCompoundedPoints } from "./config.js";
-    import { getFirestore, collection, doc, getDoc, setDoc, addDoc, query, where, orderBy, limit, getDocs, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc, query, where, orderBy, limit, getDocs, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     const fdb = getFirestore(app), PAGE = PORTAL_CONFIG.pageSize || 25;
     let activeMember = null;
     const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
@@ -115,14 +115,21 @@
       const planCode = document.getElementById("jPlan").value, name = document.getElementById("jName").value.trim();
       const mobile = document.getElementById("jMobile").value.trim(), pan = document.getElementById("jPan").value.trim().toUpperCase();
       const sponsorId = document.getElementById("jSponsor").value.trim().toUpperCase(), parentId = document.getElementById("jParent").value.trim().toUpperCase();
-      const side = document.getElementById("jSide").value, utr = document.getElementById("jUtr").value.trim();
-      if (!name || mobile.length !== 10) return setMsg("joinMsg", "Naam aur 10-digit mobile zaroori hai.", "err");
+      const side = document.getElementById("jSide").value, epinCode = document.getElementById("jEpin").value.trim().toUpperCase();
+      if (!name || mobile.length !== 10 || !epinCode) return setMsg("joinMsg", "Naam, 10-digit mobile aur valid E-PIN zaroori hai.", "err");
       try {
+        const epinRef = doc(fdb, "epins", epinCode);
+        const eSnap = await getDoc(epinRef);
+        if (!eSnap.exists()) return setMsg("joinMsg", "E-PIN invalid hai — Admin se valid E-PIN lein.", "err");
+        const ep = eSnap.data();
+        if (ep.status !== "UNUSED") return setMsg("joinMsg", `Yeh E-PIN pehle hi use ho chuka hai (Used by: ${ep.usedBy || "NA"}).`, "err");
+        if (ep.planCode && ep.planCode !== planCode) return setMsg("joinMsg", `Yeh E-PIN ${ep.planCode} plan ka hai, ${planCode} ke liye nahi.`, "err");
         const counterRef = doc(fdb, "counters", planCode);
         await setDoc(counterRef, { seq: increment(1) }, { merge: true });
         const cSnap = await getDoc(counterRef);
         const displayId = `${planPrefix(planCode)}${1000 + Number(cSnap.data()?.seq || 1)}`;
-        await setDoc(doc(fdb, "members", displayId), { displayId, planCode, name, mobile, pan, sponsorId, parentId, placement: side, utr, leftPv: 0, rightPv: 0, totalLeftPv: 0, totalRightPv: 0, cashWallet: 0, upgradeWallet: 0, trainingPointsPrincipal: 0, trainingPointsUpdatedAtMs: Date.now(), status: "ACTIVE", createdAt: serverTimestamp() });
+        await updateDoc(epinRef, { status: "USED", usedBy: displayId, usedAt: serverTimestamp() });
+        await setDoc(doc(fdb, "members", displayId), { displayId, planCode, name, mobile, pan, sponsorId, parentId, placement: side, epinCode, leftPv: 0, rightPv: 0, totalLeftPv: 0, totalRightPv: 0, cashWallet: 0, upgradeWallet: 0, trainingPointsPrincipal: 0, trainingPointsUpdatedAtMs: Date.now(), status: "ACTIVE", createdAt: serverTimestamp() });
         await setDoc(doc(fdb, "users", mobile), { name, mobile, pan, updatedAt: serverTimestamp() }, { merge: true });
         await setDoc(doc(fdb, "stats", "global"), { totalMembers: increment(1) }, { merge: true });
         setMsg("joinMsg", `Joining Success! Aapka naya Plan ID: ${displayId} (save kar lein).`, "ok");
@@ -164,5 +171,4 @@
     });
   </script>
 </body>
-  </html>
-
+</html>
