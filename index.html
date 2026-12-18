@@ -11,8 +11,15 @@
     header { background:linear-gradient(135deg,#0f4c81,#0ea5a4); color:#fff; padding:18px 16px; }
     header h1 { margin:0; font-size:22px; }
     header p { margin:4px 0 0; font-size:13px; opacity:.92; }
-    .container { max-width:960px; margin:0 auto; padding:14px; }
+    .container { max-width:980px; margin:0 auto; padding:14px; }
     .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:14px; }
+    .nav-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+    .nav-tile { display:block; text-decoration:none; background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px; color:var(--text); transition:transform .12s, border-color .12s; }
+    .nav-tile:hover { border-color:var(--primary); transform:translateY(-1px); }
+    .nav-tile strong { display:block; font-size:14px; color:var(--primary); margin-bottom:2px; }
+    .nav-tile span { display:block; font-size:11px; color:var(--muted); }
+    .nav-tile.admin-tile strong { color:#1e293b; }
+    .nav-tile.ride-tile strong { color:#0f766e; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; box-shadow:0 2px 8px rgba(15,23,42,.04); }
     .card h2 { margin:0 0 10px; font-size:17px; color:var(--primary); }
     label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px; }
@@ -30,11 +37,47 @@
   </style>
 </head>
 <body>
-  <header><div class="container" style="padding:0;"><h1>Magiclifes</h1><p>Self Development Training, Products, Franchise & Mobility Portal</p></div></header>
+  <header>
+    <div class="container" style="padding:0;">
+      <h1>Magiclifes</h1>
+      <p>Self Development Training, Products, Franchise & Mobility Portal</p>
+    </div>
+  </header>
+
   <main class="container">
+    <section class="card" style="margin-bottom:14px;">
+      <h2>All Portal Panels (Quick Access)</h2>
+      <div class="nav-grid">
+        <a class="nav-tile" href="./member.html">
+          <strong>Member Panel</strong>
+          <span>E-PIN Joining, Training & Wallet</span>
+        </a>
+        <a class="nav-tile" href="./franchise.html">
+          <strong>Franchise Panel</strong>
+          <span>Billing Cart & Order Stock</span>
+        </a>
+        <a class="nav-tile ride-tile" href="./ride.html">
+          <strong>Ride & Pilot Panel</strong>
+          <span>2W / 4W Booking, OTP & DL Reg</span>
+        </a>
+        <a class="nav-tile admin-tile" href="./admin.html">
+          <strong>Admin & Finance</strong>
+          <span>Products, Order Approval & Profit</span>
+        </a>
+        <a class="nav-tile admin-tile" href="./members-admin.html">
+          <strong>Members & E-PIN</strong>
+          <span>E-PIN Generator & Approvals</span>
+        </a>
+        <a class="nav-tile admin-tile" href="./closing.html">
+          <strong>Closing & Royalty</strong>
+          <span>Daily Binary, 18% Royalty & TDS</span>
+        </a>
+      </div>
+    </section>
+
     <div class="grid">
       <section class="card">
-        <h2>Member Login / Connection Check</h2>
+        <h2>Cloud Connection Check</h2>
         <div class="badge">Cloud Firestore Ready</div><div class="badge">Lakhs-Scale Pagination</div>
         <label for="loginMobile">Registered Mobile Number (10 digits)</label>
         <input id="loginMobile" type="tel" maxlength="10" placeholder="e.g. 9876543210" />
@@ -47,6 +90,7 @@
         <button id="btnCheckCloud">Test Firestore Connection</button>
         <div id="cloudStatus" class="result">Status: Ready to test connection with magiclifes-f3ff2.</div>
       </section>
+
       <section class="card">
         <h2>Ride & Transport Estimator</h2>
         <div class="badge">+5% GST</div><div class="badge">−1% PV</div><div class="badge">−10% Admin Charge</div>
@@ -61,45 +105,56 @@
         <div id="rideResult" class="result">Enter distance and tap Calculate.</div>
       </section>
     </div>
+
     <section class="card" style="margin-top:14px;">
       <h2>3 Separate Plans (One Portal • Independent IDs)</h2>
       <div class="plan-list">
-        <div class="plan-item"><strong>CP-10 (Channel Partner):</strong> 10 PV binary plan • Weaker side PV resets to ZERO after session closing • 10% Admin Charge.</div>
-        <div class="plan-item"><strong>TR-100 (Self Development Training):</strong> Educational Training Fee product with growing Points & discretionary Point Closing Reward • Training & Product PV uses Royalty 18% + Direct 4%.</div>
-        <div class="plan-item"><strong>SMPL-190 (Global SMPL):</strong> 190 PV binary plan • Weaker side PV resets to ZERO after session closing • 10% Admin Charge.</div>
+        <div class="plan-item"><strong>CP-10 (Channel Partner):</strong> 10 PV binary plan • Weaker side PV resets to ZERO after session closing • 10% Admin Charge • Repurchase 4% bonus in Self Wallet.</div>
+        <div class="plan-item"><strong>TR-100 (Self Development Training):</strong> Educational Training Fee product with growing Points & discretionary Point Closing Reward • Repurchase 4% to Sponsor • 18% Monthly Royalty Pool for TR-100 achievers.</div>
+        <div class="plan-item"><strong>SMPL-190 (Global SMPL):</strong> 190 PV binary plan • Weaker side PV resets to ZERO after session closing • 10% Admin Charge • Repurchase 4% bonus in Self Wallet.</div>
       </div>
     </section>
   </main>
-  <footer>Magiclifes Portal • Modular Firebase Architecture (Step 1 Base)</footer>
+
+  <footer>Magiclifes Portal • Modular Firebase Architecture</footer>
+
   <script type="module">
     import { db, doc, getDoc, setDoc, serverTimestamp, calculateRideFare } from "./config.js";
     const cloudStatus = document.getElementById("cloudStatus");
+
     document.getElementById("btnCheckCloud").addEventListener("click", async () => {
-      cloudStatus.className = "result"; cloudStatus.textContent = "Checking Firestore connection...";
+      cloudStatus.className = "result";
+      cloudStatus.textContent = "Checking Firestore connection...";
       try {
         const ref = doc(db, "stats", "portal_health");
         await setDoc(ref, { status: "CONNECTED", portal: "Magiclifes", lastCheckedAt: serverTimestamp() }, { merge: true });
         const snap = await getDoc(ref);
+        const info = snap.exists() ? snap["data"]() : {};
         cloudStatus.className = "result ok";
-        cloudStatus.textContent = `Connected! Firestore (magiclifes-f3ff2) live & fast. Doc status: ${snap.data()?.status}`;
+        cloudStatus.textContent = `Connected! Firestore (magiclifes-f3ff2) live & fast. Doc status: ${info["status"] || "OK"}`;
       } catch (err) {
         cloudStatus.className = "result err";
-        cloudStatus.textContent = `Connection failed: ${err.message}. Check that Firestore Database is created in asia-south1 (Test mode).`;
+        cloudStatus.textContent = `Connection failed: ${err["message"]}. Check that Firestore Database is created in asia-south1 (Test mode).`;
       }
     });
+
     const rideResult = document.getElementById("rideResult");
     document.getElementById("btnCalcRide").addEventListener("click", () => {
       const res = calculateRideFare(document.getElementById("rideType").value, document.getElementById("rideKm").value);
-      if (res.error) { rideResult.className = "result err"; rideResult.textContent = res.error; return; }
+      if (res["error"]) {
+        rideResult.className = "result err";
+        rideResult.textContent = res["error"];
+        return;
+      }
       rideResult.className = "result ok";
       rideResult.innerHTML =
-        `<strong>${res.service} (${res.km} km)</strong> • SAC ${res.sacCode}<br>` +
-        `Base Fare: <strong>₹${res.baseFare}</strong><br>` +
-        `+ ${res.gstRatePct}% GST (Tax Ledger): <strong>+₹${res.gst}</strong><br>` +
-        `Customer Total Bill: <strong>₹${res.customerTotalBill}</strong><br>` +
-        `− Admin Charge (10%): <strong>−₹${res.adminCharge}</strong><br>` +
-        `− PV Reserve (1%): <strong>−₹${res.pvReserve} (${res.pv} PV)</strong><br>` +
-        `Pilot Net Payout: <strong>₹${res.netPartner}</strong>`;
+        `<strong>${res["service"]} (${res["km"]} km)</strong> • SAC ${res["sacCode"]}<br>` +
+        `Base Fare: <strong>₹${res["baseFare"]}</strong><br>` +
+        `+ ${res["gstRatePct"]}% GST (Tax Ledger): <strong>+₹${res["gst"]}</strong><br>` +
+        `Customer Total Bill: <strong>₹${res["customerTotalBill"]}</strong><br>` +
+        `− Admin Charge (10%): <strong>−₹${res["adminCharge"]}</strong><br>` +
+        `− PV Reserve (1%): <strong>−₹${res["pvReserve"]} (${res["pv"]} PV)</strong><br>` +
+        `Pilot Net Payout: <strong>₹${res["netPartner"]}</strong>`;
     });
   </script>
 </body>
