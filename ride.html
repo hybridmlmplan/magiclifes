@@ -1,1 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magiclifes — Ride Booking & Pilot Panel</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --primary:#0f4c81; --accent:#0ea5a4; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --warn:#b45309; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:linear-gradient(135deg,#0f4c81,#0ea5a4); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    header h1 { margin:0; font-size:18px; }
+    .nav-links { display:flex; gap:10px; flex-wrap:wrap; }
+    .nav-links a { color:#e0f2fe; font-size:12px; text-decoration:none; font-weight:600; }
+    .container { max-width:980px; margin:0 auto; padding:12px; }
+    .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+    .tab-btn { width:auto; margin:0; flex:0 0 auto; border:1px solid var(--border); background:#fff; color:var(--text); padding:8px 13px; border-radius:999px; font-size:12px; font-weight:600; cursor:pointer; }
+    .tab-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(15,23,42,.04); }
+    .card h2 { margin:0 0 10px; font-size:16px; color:var(--primary); }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+    label { display:block; font-size:11px; font-weight:600; color:var(--muted); margin:6px 0 3px; }
+    input,select,button { width:100%; padding:9px 11px; border-radius:9px; font-size:13px; }
+    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    .upper { text-transform:uppercase; }
+    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:10px; }
+    button.sec { background:var(--accent); }
+    button.warn { background:var(--warn); }
+    button.danger { background:var(--danger); }
+    button.wa { background:#16a34a; }
+    button.inline { width:auto; margin:2px 2px 2px 0; padding:5px 9px; font-size:11px; border-radius:7px; }
+    textarea.share-txt { width:100%; min-height:115px; padding:9px; border:1px solid var(--border); border-radius:9px; font-size:12px; font-family:monospace; background:#f8fafc; color:var(--text); margin-top:8px; }
+    .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); word-break:break-word; }
+    .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+    .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+    .preview { background:#f0fdfa; border:1px solid #99f6e4; border-radius:10px; padding:10px; margin-top:10px; font-size:12px; }
+    .tbl-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:540px; }
+    th,td { border-bottom:1px solid var(--border); padding:6px 5px; text-align:left; vertical-align:middle; }
+    th { background:#f8fafc; color:var(--muted); white-space:nowrap; }
+    .badge { display:inline-block; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:700; }
+    .b-req { background:#fef3c7; color:#b45309; }
+    .b-asg { background:#dbeafe; color:#1d4ed8; }
+    .b-ok { background:#dcfce7; color:#15803d; }
+    .hidden { display:none; }
+    @media print { header, .no-print, .tabs { display:none !important; } body { background:#fff; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Magiclifes — Ride & Transport Panel</h1>
+      <div style="font-size:11px;opacity:.9;">2W & 4W Booking • +5% GST • −10% Admin Charge • −1% PV Reserve • WhatsApp Receipt</div>
+    </div>
+    <div class="nav-links">
+      <a href="./index.html">← Home</a>
+      <a href="./member.html">Member Panel</a>
+      <a href="./admin.html">Finance Admin</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="book">Book a Ride</button>
+      <button class="tab-btn" data-tab="pilot-reg">Pilot Registration</button>
+      <button class="tab-btn" data-tab="pilot-trips">Pilot Trips & OTP</button>
+    </div>
+
+    <!-- DIGITAL SHARE BOX -->
+    <div id="shareCard" class="card hidden">
+      <h2 id="shareTitle">Digital Ride Report</h2>
+      <textarea id="shareText" class="share-txt" readonly></textarea>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <button class="inline sec" id="btnCopyShare">Copy Report</button>
+        <button class="inline wa" id="btnWaShare">Send on WhatsApp</button>
+        <button class="inline" onclick="window.print()">Print PDF</button>
+        <button class="inline warn" id="btnCloseShare">Close</button>
+      </div>
+      <div id="shareMsg" class="msg hidden"></div>
+    </div>
+
+    <!-- TAB 1: BOOK A RIDE -->
+    <section id="tab-book" class="tab-pane">
+      <div class="card">
+        <h2>Book 2-Wheeler / 4-Wheeler Ride (SAC 9964)</h2>
+        <div class="grid2">
+          <div>
+            <label>Member Plan ID (optional — for 1% PV)</label>
+            <input id="rMemberId" class="upper" placeholder="e.g. CP1001" />
+          </div>
+          <div>
+            <label>Member Name (Auto-show)</label>
+            <input id="rMemberName" readonly style="background:#f8fafc;color:#0f766e;font-weight:700;" placeholder="Optional member lookup" />
+          </div>
+          <div><label>Passenger Name *</label><input id="rCustName" placeholder="Full Name" /></div>
+          <div><label>Passenger Mobile (10 digits) *</label><input id="rCustMobile" maxlength="10" placeholder="10-digit mobile" /></div>
+          <div>
+            <label>Vehicle Type</label>
+            <select id="rService">
+              <option value="RIDE_2W">Two-Wheeler (Min ₹40, ₹9/km, Max 25 km)</option>
+              <option value="RIDE_4W">Four-Wheeler (Min ₹200 up to 10 km, ₹20/km extra)</option>
+            </select>
+          </div>
+          <div><label>Distance (km) *</label><input id="rKm" type="number" min="0.5" step="0.5" value="5" /></div>
+          <div><label>Pickup Location *</label><input id="rPickup" placeholder="e.g. Main Square" /></div>
+          <div><label>Drop Location *</label><input id="rDrop" placeholder="e.g. Railway Station" /></div>
+        </div>
+        <div id="rPreview" class="preview">Distance dalein — live fare breakdown dikhega.</div>
+        <button class="sec" id="btnBookRide">Confirm Ride Booking (Generate OTP)</button>
+        <div id="rMsg" class="msg">Customer Bill = Base Fare + 5% GST. Pilot Net = Base − 10% Admin Charge − 1% PV Reserve.</div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Recent Ride Bookings (Latest 25)</h2>
+          <button class="inline sec" id="btnLoadRides">Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Ride No</th><th>Vehicle</th><th>Route</th><th>Bill ₹</th><th>OTP</th><th>Status</th><th>Share</th></tr></thead>
+            <tbody id="ridesTbody"><tr><td colspan="7">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PILOT REGISTRATION -->
+    <section id="tab-pilot-reg" class="tab-pane hidden">
+      <div class="card">
+        <h2>Pilot (Driver) Registration — Pending Admin Approval</h2>
+        <div class="grid2">
+          <div><label>Pilot Full Name *</label><input id="pName" placeholder="Full Name" /></div>
+          <div><label>Mobile (10 digits) *</label><input id="pMobile" maxlength="10" placeholder="10-digit mobile" /></div>
+          <div>
+            <label>Vehicle Type</label>
+            <select id="pVehicleType">
+              <option value="RIDE_2W">Two-Wheeler (Bike / Scooter)</option>
+              <option value="RIDE_4W">Four-Wheeler (Cab / Car)</option>
+            </select>
+          </div>
+          <div><label>Vehicle / RC Number *</label><input id="pVehicleNo" class="upper" placeholder="e.g. OD16AB1234" /></div>
+          <div><label>Driving Licence (DL) No *</label><input id="pDl" class="upper" placeholder="e.g. OD1620200012345" /></div>
+          <div><label>Aadhaar / ID Number *</label><input id="pIdNo" maxlength="12" placeholder="12-digit ID" /></div>
+          <div><label>PAN Number *</label><input id="pPan" class="upper" maxlength="10" placeholder="ABCDE1234F" /></div>
+        </div>
+        <button id="btnRegPilot">Submit Pilot Application</button>
+        <div id="pMsg" class="msg">Application status PENDING rahega jab tak Admin (admin.html → Pilots tab) approve na kare.</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PILOT TRIPS & OTP -->
+    <section id="tab-pilot-trips" class="tab-pane hidden">
+      <div class="card">
+        <h2>Pilot Login (Approved Drivers)</h2>
+        <div class="grid2">
+          <div><label>Registered Pilot Mobile (10 digits)</label><input id="ptMobile" maxlength="10" placeholder="10-digit mobile" /></div>
+          <div style="display:flex;align-items:end;"><button id="btnPilotLogin" style="margin-top:0;">Open Pilot Trips</button></div>
+        </div>
+        <div id="ptMsg" class="msg">Approved Pilot mobile number dalein.</div>
+      </div>
+
+      <div id="ptPanel" class="card hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h2 id="ptTitle" style="margin:0;">Available & Active Trips</h2>
+          <button class="inline sec" id="btnRefreshTrips">Refresh Trips</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Ride No</th><th>Customer</th><th>Route & km</th><th>Pilot Net ₹</th><th>Status</th><th>Action / OTP</th></tr></thead>
+            <tbody id="ptTbody"><tr><td colspan="6">No active rides.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { app, PORTAL_CONFIG, calculateRideFare } from "./config.js";
+    import {
+      getFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc,
+      query, orderBy, limit, getDocs, increment, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const fdb = getFirestore(app);
+    const PAGE = PORTAL_CONFIG.pageSize || 25;
+    let activePilot = null;
+    let verifiedRideMember = null;
+    let rMemberTimer = null;
+    let lastShareMobile = "";
+
+    const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+
+    function openShareBox(title, text, mobile = "") {
+      lastShareMobile = String(mobile || "").replace(/[^0-9]/g, "");
+      if (lastShareMobile.length === 10) lastShareMobile = "91" + lastShareMobile;
+      document.getElementById("shareTitle").textContent = title;
+      document.getElementById("shareText").value = text;
+      document.getElementById("shareMsg").classList.add("hidden");
+      document.getElementById("shareCard").classList.remove("hidden");
+    }
+    document.getElementById("btnCopyShare").addEventListener("click", async () => {
+      const txt = document.getElementById("shareText").value;
+      document.getElementById("shareText").select();
+      try { await navigator.clipboard.writeText(txt); setMsg("shareMsg", "Report copy ho gaya!", "ok"); }
+      catch (_) { document.execCommand("copy"); setMsg("shareMsg", "Report copy ho gaya!", "ok"); }
+      document.getElementById("shareMsg").classList.remove("hidden");
+    });
+    document.getElementById("btnWaShare").addEventListener("click", () => {
+      const txt = encodeURIComponent(document.getElementById("shareText").value);
+      const url = lastShareMobile.length >= 10 ? `https://wa.me/${lastShareMobile}?text=${txt}` : `https://wa.me/?text=${txt}`;
+      window.open(url, "_blank");
+    });
+    document.getElementById("btnCloseShare").addEventListener("click", () => {
+      document.getElementById("shareCard").classList.add("hidden");
+    });
+
+    document.querySelectorAll("input.upper").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const s = inp.selectionStart, e = inp.selectionEnd;
+        inp.value = inp.value.toUpperCase();
+        try { inp.setSelectionRange(s, e); } catch (_) {}
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
+        const target = btn.getAttribute("data-tab");
+        document.getElementById("tab-" + target).classList.remove("hidden");
+        if (target === "book") loadRides();
+        if (target === "pilot-trips" && activePilot) loadPilotTrips();
+      });
+    });
+
+    async function lookupRideMember() {
+      const mid = document.getElementById("rMemberId").value.trim().toUpperCase();
+      const nameBox = document.getElementById("rMemberName");
+      verifiedRideMember = null;
+      if (!mid) { nameBox.value = ""; return; }
+      nameBox.value = "Checking...";
+      try {
+        const snap = await getDoc(doc(fdb, "members", mid));
+        if (!snap.exists()) { nameBox.value = "Member ID nahi mila"; nameBox.style.color = "#dc2626"; return; }
+        const m = snap["data"]();
+        verifiedRideMember = { id: mid, name: m["name"] || "NA", mobile: m["mobile"] || "" };
+        nameBox.value = `${verifiedRideMember["name"]} (${m["planCode"] || ""})`;
+        nameBox.style.color = "#15803d";
+        if (!document.getElementById("rCustName").value) document.getElementById("rCustName").value = verifiedRideMember["name"];
+        if (!document.getElementById("rCustMobile").value) document.getElementById("rCustMobile").value = verifiedRideMember["mobile"];
+      } catch (_) { nameBox.value = "Error checking ID"; nameBox.style.color = "#dc2626"; }
+    }
+    document.getElementById("rMemberId").addEventListener("input", () => { clearTimeout(rMemberTimer); rMemberTimer = setTimeout(lookupRideMember, 350); });
+    document.getElementById("rMemberId").addEventListener("blur", lookupRideMember);
+
+    function updateFarePreview() {
+      const svc = document.getElementById("rService").value;
+      const km = document.getElementById("rKm").value;
+      const box = document.getElementById("rPreview");
+      const res = calculateRideFare(svc, km);
+      if (res.error) { box.textContent = res.error; return; }
+      box.innerHTML = `<b>Customer Total Bill: ₹${res.customerTotalBill.toFixed(2)}</b> (Base ₹${res.baseFare} + 5% GST ₹${res.gst.toFixed(2)})<br>− 10% Admin Charge: <b>₹${res.adminCharge.toFixed(2)}</b> • − 1% PV Reserve: <b>₹${res.pvReserve.toFixed(2)}</b> (TR100 Royalty Pool)<br><b>Pilot Net Payout: ₹${res.netPartner.toFixed(2)}</b>`;
+    }
+    document.getElementById("rService").addEventListener("change", updateFarePreview);
+    document.getElementById("rKm").addEventListener("input", updateFarePreview);
+    updateFarePreview();
+
+    function buildRideShareText(r) {
+      return [
+        "*MAGICLIFES — DIGITAL RIDE RECEIPT*",
+        `Ride No: ${r.rideNo} | Status: ${r.status}`,
+        `Customer: ${r.customerName} (${r.customerMobile})`,
+        `Vehicle: ${r.serviceName} (${r.km} km)`,
+        `Route: ${r.pickup} -> ${r.drop}`,
+        `Base Fare: Rs.${Number(r.baseFare).toFixed(2)} + 5% GST: Rs.${Number(r.gst).toFixed(2)}`,
+        `*Total Customer Bill: Rs.${Number(r.customerTotalBill).toFixed(2)}*`,
+        `10% Admin Charge: Rs.${Number(r.adminCharge).toFixed(2)}`,
+        `1% PV Reserve: ${Number(r.pvReserve).toFixed(2)} PV`,
+        `Pilot Net Payout: Rs.${Number(r.netPartner).toFixed(2)}`,
+        r.status === "COMPLETED" ? `Pilot: ${r.pilotName || "-"}` : `Ride OTP: *${r.otp}*`
+      ].join("\n");
+    }
+
+    document.getElementById("btnBookRide").addEventListener("click", async () => {
+      const memberId = document.getElementById("rMemberId").value.trim().toUpperCase();
+      const customerName = document.getElementById("rCustName").value.trim();
+      const customerMobile = document.getElementById("rCustMobile").value.trim();
+      const serviceCode = document.getElementById("rService").value;
+      const km = Number(document.getElementById("rKm").value);
+      const pickup = document.getElementById("rPickup").value.trim();
+      const drop = document.getElementById("rDrop").value.trim();
+
+      if (!customerName || customerMobile.length !== 10 || !pickup || !drop) {
+        return setMsg("rMsg", "Naam, 10-digit mobile, Pickup aur Drop zaroori hai.", "err");
+      }
+      const fare = calculateRideFare(serviceCode, km);
+      if (fare.error) return setMsg("rMsg", fare.error, "err");
+
+      const rideNo = `RD-${String(Date["now"]()).slice(-6)}`;
+      const otp = String(Math.floor(1000 + Math.random() * 9000));
+      const rec = {
+        rideNo, otp, serviceCode, serviceName: fare.service, sacCode: fare.sacCode,
+        km: fare.km, pickup, drop,
+        memberId, customerName, customerMobile,
+        baseFare: fare.baseFare, gst: fare.gst, customerTotalBill: fare.customerTotalBill,
+        adminCharge: fare.adminCharge, pvReserve: fare.pvReserve, netPartner: fare.netPartner,
+        pilotMobile: "", pilotName: "", status: "REQUESTED",
+        createdAtMs: Date["now"](), createdAt: serverTimestamp()
+      };
+      try {
+        await addDoc(collection(fdb, "rides"), rec);
+        setMsg("rMsg", `Ride ${rideNo} booked! OTP: ${otp} (Pilot ko batayein).`, "ok");
+        openShareBox(`Ride Booking — ${rideNo}`, buildRideShareText(rec), customerMobile);
+        document.getElementById("rPickup").value = "";
+        document.getElementById("rDrop").value = "";
+        loadRides();
+      } catch (e) { setMsg("rMsg", e.message, "err"); }
+    });
+
+    async function loadRides() {
+      const tb = document.getElementById("ridesTbody");
+      try {
+        const snap = await getDocs(query(collection(fdb, "rides"), orderBy("createdAt", "desc"), limit(PAGE)));
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="7">No rides booked yet.</td></tr>'; return; }
+        const rows = [];
+        tb.innerHTML = "";
+        snap.forEach(s => {
+          const r = { id: s["id"], ...s["data"]() };
+          rows.push(r);
+          const bCls = r.status === "COMPLETED" ? "b-ok" : (r.status === "ASSIGNED" ? "b-asg" : "b-req");
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td style="font-family:monospace;font-weight:700;">${r.rideNo}</td>
+            <td>${r.serviceCode === "RIDE_2W" ? "2W" : "4W"} (${r.km} km)</td>
+            <td>${r.pickup} → ${r.drop}</td>
+            <td>₹${Number(r.customerTotalBill).toFixed(2)}</td>
+            <td><b>${r.otp || "-"}</b></td>
+            <td><span class="badge ${bCls}">${r.status}</span></td>
+            <td><button class="inline sec" data-sh="${r["id"]}">Share</button></td>`;
+          tb.appendChild(tr);
+        });
+        tb.querySelectorAll("[data-sh]").forEach(b => b.addEventListener("click", () => {
+          const r = rows.find(x => x["id"] === b.getAttribute("data-sh"));
+          if (r) openShareBox(`Ride Receipt — ${r.rideNo}`, buildRideShareText(r), r.customerMobile || "");
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="7">${e.message}</td></tr>`; }
+    }
+    document.getElementById("btnLoadRides").addEventListener("click", loadRides);
+
+    document.getElementById("btnRegPilot").addEventListener("click", async () => {
+      const fullName = document.getElementById("pName").value.trim();
+      const mobile = document.getElementById("pMobile").value.trim();
+      const vehicleType = document.getElementById("pVehicleType").value;
+      const vehicleNo = document.getElementById("pVehicleNo").value.trim().toUpperCase();
+      const dlNumber = document.getElementById("pDl").value.trim().toUpperCase();
+      const idNumber = document.getElementById("pIdNo").value.trim();
+      const pan = document.getElementById("pPan").value.trim().toUpperCase();
+
+      if (!fullName || mobile.length !== 10 || !vehicleNo || !dlNumber || !idNumber || !pan) {
+        return setMsg("pMsg", "Saari mandatory details (Name, Mobile, RC/Vehicle, DL, Aadhaar/ID, PAN) bharein.", "err");
+      }
+      try {
+        await setDoc(doc(fdb, "pilots", mobile), {
+          fullName, name: fullName, mobile, vehicleType, vehicleNo, dlNumber, idNumber, pan,
+          status: "PENDING", createdAt: serverTimestamp()
+        }, { merge: true });
+        setMsg("pMsg", `Application submitted! Admin approval ke baad ${mobile} se login karein.`, "ok");
+        openShareBox("Pilot Registration", [
+          "*MAGICLIFES — PILOT APPLICATION*",
+          `Name: ${fullName} | Mobile: ${mobile}`,
+          `Vehicle: ${vehicleType} (${vehicleNo})`,
+          `DL: ${dlNumber} | PAN: ${pan}`,
+          `Status: PENDING ADMIN APPROVAL`
+        ].join("\n"), mobile);
+      } catch (e) { setMsg("pMsg", e.message, "err"); }
+    });
+
+    document.getElementById("btnPilotLogin").addEventListener("click", async () => {
+      const mob = document.getElementById("ptMobile").value.trim();
+      if (mob.length !== 10) return setMsg("ptMsg", "10-digit mobile number dalein.", "err");
+      try {
+        const snap = await getDoc(doc(fdb, "pilots", mob));
+        if (!snap.exists()) return setMsg("ptMsg", "Pilot application nahi mili.", "err");
+        const p = snap["data"]();
+        if (p["status"] !== "APPROVED") return setMsg("ptMsg", `Abhi status ${p["status"]} hai. Admin approval ke baad login hoga.`, "err");
+        activePilot = { mobile: mob, name: p["fullName"] || p["name"] || mob, vehicleType: p["vehicleType"] || "RIDE_2W" };
+        document.getElementById("ptPanel").classList.remove("hidden");
+        document.getElementById("ptTitle").textContent = `Pilot: ${activePilot["name"]} (${activePilot.vehicleType})`;
+        setMsg("ptMsg", "Logged in! Niche rides accept aur complete karein.", "ok");
+        loadPilotTrips();
+      } catch (e) { setMsg("ptMsg", e.message, "err"); }
+    });
+
+    async function loadPilotTrips() {
+      if (!activePilot) return;
+      const tb = document.getElementById("ptTbody");
+      try {
+        const snap = await getDocs(query(collection(fdb, "rides"), orderBy("createdAt", "desc"), limit(PAGE)));
+        const rows = [];
+        tb.innerHTML = "";
+        snap.forEach(s => {
+          const r = { id: s["id"], ...s["data"]() };
+          if (r.status === "REQUESTED" || r.pilotMobile === activePilot["mobile"]) rows.push(r);
+        });
+        if (rows.length === 0) { tb.innerHTML = '<tr><td colspan="6">No active rides right now.</td></tr>'; return; }
+        rows.forEach(r => {
+          const tr = document.createElement("tr");
+          let actionHtml = "-";
+          if (r.status === "REQUESTED") {
+            actionHtml = `<button class="inline sec" data-acc="${r["id"]}">Accept Ride</button>`;
+          } else if (r.status === "ASSIGNED" && r.pilotMobile === activePilot["mobile"]) {
+            actionHtml = `<input id="otp-${r["id"]}" maxlength="4" placeholder="OTP" style="width:65px;display:inline;padding:4px;" /> <button class="inline" data-done="${r["id"]}">Complete</button>`;
+          } else if (r.status === "COMPLETED") {
+            actionHtml = `<button class="inline sec" data-ptsh="${r["id"]}">Share</button>`;
+          }
+          tr.innerHTML = `
+            <td style="font-family:monospace;font-weight:700;">${r.rideNo}</td>
+            <td>${r.customerName}<br><span style="font-size:10px;color:#64748b;">${r.customerMobile}</span></td>
+            <td>${r.pickup} → ${r.drop} (${r.km} km)</td>
+            <td><b>₹${Number(r.netPartner).toFixed(2)}</b></td>
+            <td>${r.status}</td>
+            <td>${actionHtml}</td>`;
+          tb.appendChild(tr);
+        });
+        tb.querySelectorAll("[data-acc]").forEach(b => b.addEventListener("click", async () => {
+          await updateDoc(doc(fdb, "rides", b.getAttribute("data-acc")), {
+            status: "ASSIGNED", pilotMobile: activePilot["mobile"], pilotName: activePilot["name"]
+          });
+          setMsg("ptMsg", "Ride accepted! Customer se OTP lekar Complete dabayein.", "ok");
+          loadPilotTrips();
+        }));
+        tb.querySelectorAll("[data-done]").forEach(b => b.addEventListener("click", async () => {
+          const rid = b.getAttribute("data-done");
+          const r = rows.find(x => x["id"] === rid);
+          const entered = (document.getElementById("otp-" + rid).value || "").trim();
+          if (!r || entered !== String(r.otp)) return setMsg("ptMsg", "Galat OTP! Customer se sahi 4-digit OTP lein.", "err");
+          await updateDoc(doc(fdb, "rides", rid), { status: "COMPLETED", completedAt: serverTimestamp() });
+          await addDoc(collection(fdb, "gst_ledger"), {
+            sourceType: "RIDE_SERVICE", hsnSac: "9964", taxableValue: r.baseFare, gstRatePct: 5,
+            gstAmount: r.gst, refId: rid, createdAt: serverTimestamp()
+          });
+          await setDoc(doc(fdb, "stats", "global"), {
+            totalCollection: increment(Number(r.customerTotalBill || 0)),
+            totalGstLiability: increment(Number(r.gst || 0)),
+            totalAdminCharge: increment(Number(r.adminCharge || 0)),
+            totalPayouts: increment(Number(r.netPartner || 0)),
+            rideRoyaltyPv: increment(Number(r.pvReserve || 0))
+          }, { merge: true });
+          if (r.memberId) {
+            try { await updateDoc(doc(fdb, "members", r.memberId), { ridePv: increment(Number(r.pvReserve || 0)) }); } catch (_) {}
+          }
+          r.status = "COMPLETED";
+          setMsg("ptMsg", `Trip ${r.rideNo} COMPLETED! Net ₹${r.netPartner} logged.`, "ok");
+          openShareBox(`Completed Trip — ${r.rideNo}`, buildRideShareText(r), r.customerMobile || "");
+          loadPilotTrips();
+        }));
+        tb.querySelectorAll("[data-ptsh]").forEach(b => b.addEventListener("click", () => {
+          const r = rows.find(x => x["id"] === b.getAttribute("data-ptsh"));
+          if (r) openShareBox(`Trip Receipt — ${r.rideNo}`, buildRideShareText(r), r.customerMobile || "");
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`; }
+    }
+    document.getElementById("btnRefreshTrips").addEventListener("click", loadPilotTrips);
+
+    loadRides();
+  </script>
+</body>
+</html>
 
