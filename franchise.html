@@ -1,1 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magiclifes — Franchise Holder Panel</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --primary:#0f4c81; --accent:#0ea5a4; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --warn:#b45309; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:linear-gradient(135deg,#0f4c81,#0ea5a4); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    header h1 { margin:0; font-size:18px; }
+    .nav-links { display:flex; gap:10px; flex-wrap:wrap; }
+    .nav-links a { color:#e0f2fe; font-size:12px; text-decoration:none; font-weight:600; }
+    .container { max-width:980px; margin:0 auto; padding:12px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(15,23,42,.04); }
+    .card h2 { margin:0 0 10px; font-size:16px; color:var(--primary); }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
+    .kpi { background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:10px; }
+    .kpi .lbl { font-size:11px; color:var(--muted); font-weight:600; }
+    .kpi .val { font-size:16px; font-weight:700; margin-top:2px; }
+    label { display:block; font-size:11px; font-weight:600; color:var(--muted); margin:6px 0 3px; }
+    input,select,button { width:100%; padding:9px 11px; border-radius:9px; font-size:13px; }
+    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    .upper { text-transform:uppercase; }
+    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:10px; }
+    button.sec { background:var(--accent); }
+    button.warn { background:var(--warn); }
+    button.danger { background:var(--danger); }
+    button.inline { width:auto; margin:2px 2px 2px 0; padding:5px 9px; font-size:11px; border-radius:7px; }
+    .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); word-break:break-word; }
+    .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+    .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+    .preview { background:#f0fdfa; border:1px solid #99f6e4; border-radius:10px; padding:10px; margin-top:10px; font-size:12px; }
+    .tbl-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:540px; }
+    th,td { border-bottom:1px solid var(--border); padding:6px 5px; text-align:left; vertical-align:middle; }
+    th { background:#f8fafc; color:var(--muted); white-space:nowrap; }
+    .inv-box { border:2px solid var(--primary); border-radius:12px; padding:14px; background:#fff; margin-top:10px; font-size:12px; }
+    .hidden { display:none; }
+    @media print {
+      header, .no-print { display:none !important; }
+      body { background:#fff; }
+      .inv-box { border:1px solid #000; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Magiclifes — Franchise Holder Panel</h1>
+      <div style="font-size:11px;opacity:.9;">Received Stock • Associate Tax-Inclusive Billing • Royalty 18% + Direct 4% PV • GST Invoice</div>
+    </div>
+    <div class="nav-links">
+      <a href="./index.html">← Home</a>
+      <a href="./admin.html">Finance Admin</a>
+      <a href="./member.html">Member Panel</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- LOGIN -->
+    <div id="frLoginCard" class="card">
+      <h2>Franchise Holder Login</h2>
+      <div class="grid2">
+        <div><label>Franchise Code</label><input id="fLoginCode" class="upper" placeholder="e.g. FR01" /></div>
+        <div><label>Registered Mobile (10 digits)</label><input id="fLoginMobile" maxlength="10" placeholder="10-digit mobile" /></div>
+      </div>
+      <button id="btnFrLogin">Open Franchise Dashboard</button>
+      <div id="fLoginMsg" class="msg">Admin dwara banaya gaya Franchise Code aur Mobile dalein.</div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="frDash" class="hidden">
+      <div class="card no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 id="frTitle" style="margin:0;">Franchise Dashboard</h2>
+            <div id="frSub" style="font-size:12px;color:var(--muted);"></div>
+          </div>
+          <button class="inline warn" id="btnFrLogout">Logout</button>
+        </div>
+        <div class="kpis" style="margin-top:10px;">
+          <div class="kpi"><div class="lbl">Available SKUs</div><div class="val" id="kSkuCount">0</div></div>
+          <div class="kpi"><div class="lbl">Total Units Left</div><div class="val" id="kUnits">0</div></div>
+          <div class="kpi"><div class="lbl">Recent Sales ₹</div><div class="val" id="kSales">₹0.00</div></div>
+          <div class="kpi"><div class="lbl">Recent PV Credited</div><div class="val" id="kPv">0</div></div>
+        </div>
+      </div>
+
+      <!-- MEMBER BILLING -->
+      <div class="card no-print">
+        <h2>New Member Billing (Associate Tax-Inclusive Price)</h2>
+        <div class="grid2">
+          <div>
+            <label>Member Plan ID</label>
+            <input id="bMemberId" class="upper" placeholder="e.g. CP1001" />
+          </div>
+          <div>
+            <label>Member Name (Auto-show)</label>
+            <input id="bMemberName" readonly style="background:#f8fafc;color:#0f766e;font-weight:700;" placeholder="ID dalte hi naam dikhega" />
+          </div>
+          <div>
+            <label>Select Product (From Stock)</label>
+            <select id="bProduct"></select>
+          </div>
+          <div>
+            <label>Quantity</label>
+            <input id="bQty" type="number" min="1" value="1" />
+          </div>
+        </div>
+        <div id="bPreview" class="preview">Product select karke quantity dalein — Tax-Inclusive split auto dikhega.</div>
+        <button class="sec" id="btnCreateBill">Generate GST Bill & Credit PV</button>
+        <div id="bMsg" class="msg">PV seedha Royalty 18% + Direct 4% pool mein credit hoga (binary tree se alag).</div>
+      </div>
+
+      <!-- PRINTABLE INVOICE -->
+      <div id="invoiceCard" class="card hidden">
+        <div class="inv-box" id="invoiceBody"></div>
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="inline" onclick="window.print()">Print GST Invoice</button>
+          <button class="inline warn" id="btnCloseInv">Close</button>
+        </div>
+      </div>
+
+      <!-- AVAILABLE STOCK -->
+      <div class="card no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">My Available Stock</h2>
+          <button class="inline sec" id="btnRefreshFr">Refresh Stock & Bills</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>SKU</th><th>Product</th><th>HSN/SAC</th><th>Avail Qty</th><th>Assoc Price (Incl)</th><th>GST %</th><th>PV</th></tr></thead>
+            <tbody id="stockTbody"><tr><td colspan="7">No stock received yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RECENT MEMBER SALES -->
+      <div class="card no-print">
+        <h2>Recent Member Bills (Latest 25)</h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Invoice</th><th>Member</th><th>Product</th><th>Qty</th><th>Total ₹</th><th>GST ₹</th><th>PV</th><th>Actions</th></tr></thead>
+            <tbody id="salesTbody"><tr><td colspan="8">No member bills yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { app, PORTAL_CONFIG } from "./config.js";
+    import {
+      getFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
+      query, where, orderBy, limit, getDocs, increment, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const fdb = getFirestore(app);
+    const PAGE = PORTAL_CONFIG.pageSize || 25;
+    let activeFr = null;
+    let productMap = {};
+    let stockMap = {};
+    let verifiedMember = null;
+    let memberTimer = null;
+
+    const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+    const splitIncl = (incl, gstPct) => {
+      const i = Math.max(0, Number(incl) || 0);
+      const r = Math.max(0, Number(gstPct) || 0);
+      const base = Number((i / (1 + r / 100)).toFixed(2));
+      const gst = Number((i - base).toFixed(2));
+      return { incl: Number(i.toFixed(2)), base, gst };
+    };
+
+    // AUTO-UPPERCASE FOR ALL .upper INPUTS
+    document.querySelectorAll("input.upper").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const s = inp.selectionStart, e = inp.selectionEnd;
+        inp.value = inp.value.toUpperCase();
+        try { inp.setSelectionRange(s, e); } catch (_) {}
+      });
+    });
+
+    // LOGIN
+    document.getElementById("btnFrLogin").addEventListener("click", async () => {
+      const code = document.getElementById("fLoginCode").value.trim().toUpperCase();
+      const mobile = document.getElementById("fLoginMobile").value.trim();
+      if (!code || mobile.length !== 10) return setMsg("fLoginMsg", "Franchise Code aur 10-digit mobile dalein.", "err");
+      try {
+        const snap = await getDoc(doc(fdb, "franchises", code));
+        if (!snap.exists()) return setMsg("fLoginMsg", `Franchise ${code} nahi mila.`, "err");
+        const f = snap["data"]();
+        if (String(f["mobile"] || "") !== mobile) return setMsg("fLoginMsg", "Mobile number match nahi hua.", "err");
+        activeFr = { code, name: f["name"] || code, city: f["city"] || "", gstin: f["gstin"] || "NA", mobile };
+        document.getElementById("frLoginCard").classList.add("hidden");
+        document.getElementById("frDash").classList.remove("hidden");
+        document.getElementById("frTitle").textContent = `${activeFr["name"]} (${activeFr.code})`;
+        document.getElementById("frSub").textContent = `City: ${activeFr.city || "-"} • GSTIN: ${activeFr.gstin} • Mobile: ${activeFr["mobile"]}`;
+        loadFranchiseData();
+      } catch (e) { setMsg("fLoginMsg", e.message, "err"); }
+    });
+
+    document.getElementById("btnFrLogout").addEventListener("click", () => {
+      activeFr = null;
+      document.getElementById("frDash").classList.add("hidden");
+      document.getElementById("frLoginCard").classList.remove("hidden");
+    });
+
+    // AUTO-LOOKUP MEMBER NAME
+    async function lookupBillMember() {
+      const mid = document.getElementById("bMemberId").value.trim().toUpperCase();
+      const nameBox = document.getElementById("bMemberName");
+      verifiedMember = null;
+      if (!mid) { nameBox.value = ""; return; }
+      nameBox.value = "Checking...";
+      try {
+        const snap = await getDoc(doc(fdb, "members", mid));
+        if (!snap.exists()) { nameBox.value = "Member ID nahi mila"; nameBox.style.color = "#dc2626"; return; }
+        const m = snap["data"]();
+        verifiedMember = { id: mid, name: m["name"] || "NA", pan: m["pan"] || "NA", planCode: m["planCode"] || "" };
+        nameBox.value = `${verifiedMember["name"]} (${verifiedMember.planCode})`;
+        nameBox.style.color = "#15803d";
+      } catch (e) { nameBox.value = "Error checking ID"; nameBox.style.color = "#dc2626"; }
+    }
+    document.getElementById("bMemberId").addEventListener("input", () => {
+      clearTimeout(memberTimer);
+      memberTimer = setTimeout(lookupBillMember, 350);
+    });
+    document.getElementById("bMemberId").addEventListener("blur", lookupBillMember);
+
+    function updateBillPreview() {
+      const sku = document.getElementById("bProduct").value;
+      const qty = Math.max(1, Number(document.getElementById("bQty").value) || 1);
+      const pvBox = document.getElementById("bPreview");
+      const p = productMap[sku];
+      if (!p) { pvBox.textContent = "Stock mein koi product select karein."; return; }
+      const unitIncl = Number(p["associateInclPrice"] || p["associatePrice"] || p["mrp"] || 0);
+      const gstPct = Number(p["gstRatePct"] || 0);
+      const sp = splitIncl(unitIncl * qty, gstPct);
+      const totalPv = Number(((Number(p["pv"]) || 0) * qty).toFixed(2));
+      const avail = Number(stockMap[sku] || 0);
+      pvBox.innerHTML = `<b>Total Bill (Tax Incl): ₹${sp.incl.toFixed(2)}</b> • Base: ₹${sp.base.toFixed(2)} + GST (${gstPct}%): ₹${sp.gst.toFixed(2)}<br>PV Credit (Royalty 18% + Direct 4%): <b>${totalPv} PV</b> • Available Qty: <b>${avail}</b>`;
+    }
+    document.getElementById("bProduct").addEventListener("change", updateBillPreview);
+    document.getElementById("bQty").addEventListener("input", updateBillPreview);
+
+    async function loadFranchiseData() {
+      if (!activeFr) return;
+      productMap = {};
+      const pSnap = await getDocs(query(collection(fdb, "products"), limit(100)));
+      pSnap.forEach(s => { productMap[s["id"]] = s["data"](); });
+
+      stockMap = {};
+      try {
+        const rSnap = await getDocs(query(collection(fdb, "franchise_stock_ledger"), where("franchiseCode", "==", activeFr.code)));
+        rSnap.forEach(s => {
+          const d = s["data"]();
+          const pid = d["productId"];
+          stockMap[pid] = (stockMap[pid] || 0) + (Number(d["qty"]) || 0);
+        });
+      } catch (e) { setMsg("bMsg", e.message, "err"); }
+
+      let totalSalesAmt = 0, totalSalesPv = 0;
+      const salesRows = [];
+      try {
+        const sSnap = await getDocs(query(collection(fdb, "member_sales"), where("franchiseCode", "==", activeFr.code), limit(100)));
+        sSnap.forEach(s => {
+          const d = s["data"]();
+          const pid = d["productId"];
+          stockMap[pid] = (stockMap[pid] || 0) - (Number(d["qty"]) || 0);
+          totalSalesAmt += Number(d["totalAmount"] || 0);
+          totalSalesPv += Number(d["totalPv"] || 0);
+          salesRows.push({ id: s["id"], ...d });
+        });
+      } catch (_) {}
+
+      const stockTb = document.getElementById("stockTbody");
+      const sel = document.getElementById("bProduct");
+      stockTb.innerHTML = ""; sel.innerHTML = "";
+      const skus = Object.keys(stockMap);
+      let unitsLeft = 0;
+      if (skus.length === 0) {
+        stockTb.innerHTML = '<tr><td colspan="7">Admin se abhi tak stock transfer nahi hua hai.</td></tr>';
+        sel.innerHTML = '<option value="">No stock available</option>';
+      } else {
+        skus.forEach(sku => {
+          const avail = Number(stockMap[sku] || 0);
+          if (avail > 0) unitsLeft += avail;
+          const p = productMap[sku] || {};
+          const assocIncl = Number(p["associateInclPrice"] || p["associatePrice"] || p["mrp"] || 0);
+          const gstPct = Number(p["gstRatePct"] || 0);
+          stockTb.innerHTML += `<tr>
+            <td style="font-weight:700;">${sku}</td>
+            <td>${p["name"] || sku}</td>
+            <td>${p["hsn"] || "NA"}</td>
+            <td><b>${avail}</b></td>
+            <td>₹${assocIncl.toFixed(2)}</td>
+            <td>${gstPct}%</td>
+            <td>${p["pv"] || 0}</td>
+          </tr>`;
+          sel.innerHTML += `<option value="${sku}">${sku} — ${p["name"] || sku} (Avail: ${avail} • ₹${assocIncl})</option>`;
+        });
+      }
+
+      document.getElementById("kSkuCount").textContent = skus.length;
+      document.getElementById("kUnits").textContent = unitsLeft;
+      document.getElementById("kSales").textContent = "₹" + totalSalesAmt.toFixed(2);
+      document.getElementById("kPv").textContent = totalSalesPv.toFixed(2);
+      updateBillPreview();
+
+      salesRows.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      const salesTb = document.getElementById("salesTbody");
+      salesTb.innerHTML = "";
+      if (salesRows.length === 0) {
+        salesTb.innerHTML = '<tr><td colspan="8">No member bills yet.</td></tr>';
+      } else {
+        salesRows.slice(0, PAGE).forEach(r => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td style="font-family:monospace;">${r.invoiceNo || "-"}</td>
+            <td>${r.memberId}<br><span style="color:#64748b;font-size:10px;">${r.memberName || ""}</span></td>
+            <td>${r.productName || r.productId}</td>
+            <td>${r.qty}</td>
+            <td>₹${Number(r.totalAmount || 0).toFixed(2)}</td>
+            <td>₹${Number(r.gstAmount || 0).toFixed(2)}</td>
+            <td>${r.totalPv || 0}</td>
+            <td>
+              <button class="inline sec" data-print="${r["id"]}">Print</button>
+              <button class="inline danger" data-del="${r["id"]}">Del</button>
+            </td>`;
+          salesTb.appendChild(tr);
+        });
+        salesTb.querySelectorAll("[data-print]").forEach(b => b.addEventListener("click", () => {
+          const rec = salesRows.find(x => x["id"] === b.getAttribute("data-print"));
+          if (rec) showInvoice(rec);
+        }));
+        salesTb.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
+          const rec = salesRows.find(x => x["id"] === b.getAttribute("data-del"));
+          if (!rec || !confirm(`Delete bill ${rec.invoiceNo}? Stock & PV reverse ho jayenge.`)) return;
+          await deleteDoc(doc(fdb, "member_sales", rec["id"]));
+          await setDoc(doc(fdb, "stats", "global"), {
+            productRoyaltyPv: increment(-Number(rec.totalPv || 0)),
+            totalGstLiability: increment(-Number(rec.gstAmount || 0))
+          }, { merge: true });
+          try {
+            await updateDoc(doc(fdb, "members", rec.memberId), {
+              productPurchasePv: increment(-Number(rec.totalPv || 0))
+            });
+          } catch (_) {}
+          setMsg("bMsg", `Deleted bill ${rec.invoiceNo}.`, "ok");
+          loadFranchiseData();
+        }));
+      }
+    }
+    document.getElementById("btnRefreshFr").addEventListener("click", loadFranchiseData);
+
+    function showInvoice(rec) {
+      document.getElementById("invoiceCard").classList.remove("hidden");
+      document.getElementById("invoiceBody").innerHTML = `
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;border-bottom:1px solid #cbd5e1;padding-bottom:6px;">
+          <div><b style="font-size:15px;">MAGICLIFES — GST TAX INVOICE</b><br>Franchise: ${activeFr["name"]} (${activeFr.code}) • GSTIN: ${activeFr.gstin}</div>
+          <div style="text-align:right;"><b>Invoice:</b> ${rec.invoiceNo}<br><b>Date:</b> ${rec.dateStr || new Date().toLocaleDateString("en-IN")}</div>
+        </div>
+        <div style="margin:8px 0;"><b>Customer (Associate):</b> ${rec.memberName} (${rec.memberId}) • PAN: ${rec.memberPan || "NA"}</div>
+        <table style="min-width:100%;">
+          <thead><tr><th>Product</th><th>HSN/SAC</th><th>Qty</th><th>Taxable ₹</th><th>GST %</th><th>GST ₹</th><th>Total ₹</th></tr></thead>
+          <tbody><tr>
+            <td>${rec.productName}</td><td>${rec.hsn || "NA"}</td><td>${rec.qty}</td>
+            <td>₹${Number(rec.taxableValue).toFixed(2)}</td><td>${rec.gstRatePct}%</td>
+            <td>₹${Number(rec.gstAmount).toFixed(2)}</td><td><b>₹${Number(rec.totalAmount).toFixed(2)}</b></td>
+          </tr></tbody>
+        </table>
+        <div style="margin-top:8px;font-size:11px;color:#475569;">PV Credited: <b>${rec.totalPv} PV</b> (Royalty 18% + Direct 4% Pool) • Tax-Inclusive Billing</div>`;
+    }
+    document.getElementById("btnCloseInv").addEventListener("click", () => {
+      document.getElementById("invoiceCard").classList.add("hidden");
+    });
+
+    // CREATE MEMBER BILL
+    document.getElementById("btnCreateBill").addEventListener("click", async () => {
+      if (!activeFr) return;
+      const mid = document.getElementById("bMemberId").value.trim().toUpperCase();
+      const sku = document.getElementById("bProduct").value;
+      const qty = Math.max(1, Math.floor(Number(document.getElementById("bQty").value) || 0));
+
+      if (!mid || !sku || qty <= 0) return setMsg("bMsg", "Member ID, Product aur sahi Quantity dalein.", "err");
+      if (!verifiedMember || verifiedMember["id"] !== mid) {
+        await lookupBillMember();
+        if (!verifiedMember) return setMsg("bMsg", `Member ID ${mid} nahi mila.`, "err");
+      }
+      const avail = Number(stockMap[sku] || 0);
+      if (qty > avail) return setMsg("bMsg", `Available stock sirf ${avail} unit hai.`, "err");
+
+      const p = productMap[sku] || {};
+      const unitIncl = Number(p["associateInclPrice"] || p["associatePrice"] || p["mrp"] || 0);
+      const gstPct = Number(p["gstRatePct"] || 0);
+      const sp = splitIncl(unitIncl * qty, gstPct);
+      const totalPv = Number(((Number(p["pv"]) || 0) * qty).toFixed(2));
+      const invoiceNo = `INV-${activeFr.code}-${String(Date["now"]()).slice(-5)}`;
+      const dateStr = new Date().toLocaleDateString("en-IN");
+
+      try {
+        const rec = {
+          invoiceNo, dateStr, createdAtMs: Date["now"](),
+          franchiseCode: activeFr.code, franchiseName: activeFr["name"],
+          memberId: verifiedMember["id"], memberName: verifiedMember["name"], memberPan: verifiedMember.pan,
+          productId: sku, productName: p["name"] || sku, hsn: p["hsn"] || "NA",
+          qty, unitInclusivePrice: unitIncl, taxableValue: sp.base, gstRatePct: gstPct, gstAmount: sp.gst,
+          totalAmount: sp.incl, totalPv, poolType: "ROYALTY_18_DIRECT_4",
+          createdAt: serverTimestamp()
+        };
+        const ref = await addDoc(collection(fdb, "member_sales"), rec);
+        await addDoc(collection(fdb, "gst_ledger"), {
+          sourceType: "MEMBER_SALE", hsnSac: rec.hsn, taxableValue: sp.base, gstRatePct: gstPct,
+          gstAmount: sp.gst, refId: ref["id"], createdAt: serverTimestamp()
+        });
+        await setDoc(doc(fdb, "stats", "global"), {
+          productRoyaltyPv: increment(totalPv),
+          totalGstLiability: increment(sp.gst)
+        }, { merge: true });
+        await updateDoc(doc(fdb, "members", verifiedMember["id"]), {
+          productPurchasePv: increment(totalPv)
+        });
+
+        setMsg("bMsg", `Bill ${invoiceNo} generated! ₹${sp.incl.toFixed(2)} • ${totalPv} PV credited to ${verifiedMember["id"]}.`, "ok");
+        showInvoice(rec);
+        document.getElementById("bQty").value = 1;
+        loadFranchiseData();
+      } catch (e) { setMsg("bMsg", e.message, "err"); }
+    });
+  </script>
+</body>
+</html>
 
