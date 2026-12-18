@@ -83,6 +83,7 @@
       <button class="tab-btn" data-tab="franchise">Franchise & Orders</button>
       <button class="tab-btn" data-tab="pilots">Pilots (DL/ID)</button>
       <button class="tab-btn" data-tab="tax">GST & PAN-TDS</button>
+      <button class="tab-btn" data-tab="complaints">Ride Complaints</button>
       <button class="tab-btn" data-tab="payment">Payment / UPI</button>
     </nav>
 
@@ -258,8 +259,29 @@
       </div>
 
       <div class="card">
-        <h2>Pilot Verification Queue (Latest 25)</h2>
-        <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Mobile</th><th>Type/Veh</th><th>DL</th><th>PAN</th><th>Status</th><th class="no-print">Action</th></tr></thead><tbody id="pilotTbody"><tr><td colspan="7">Loading...</td></tr></tbody></table></div>
+        <h2>Active Service Areas (Live Pilots)</h2>
+        <div id="adminActiveAreas" style="font-size:12px;color:var(--muted);">Loading...</div>
+      </div>
+
+      <div class="card">
+        <h2>Pilot Advance Recharge Requests (Approve → Auto Unlock)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>Pilot</th><th>Amount ₹</th><th>UTR</th><th>Status</th><th class="no-print">Action</th></tr></thead><tbody id="pilotReqTbody"><tr><td colspan="5">Loading...</td></tr></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <h2>Pilot Verification &amp; Control Queue (Latest 25)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>Name / Area</th><th>Mobile</th><th>Type/Veh</th><th>Adv. Wallet ₹</th><th>Status</th><th class="no-print">Action</th></tr></thead><tbody id="pilotTbody"><tr><td colspan="6">Loading...</td></tr></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- TAB 4B: RIDE COMPLAINTS -->
+    <section id="tab-complaints" class="panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Passenger Complaints Against Pilots</h2>
+          <button class="inline sec no-print" id="btnReloadComplaints">Refresh</button>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr><th>Ride / Pilot</th><th>Passenger</th><th>Complaint</th><th>Status</th><th class="no-print">Action</th></tr></thead><tbody id="cmpTbody"><tr><td colspan="5">Loading...</td></tr></tbody></table></div>
       </div>
     </section>
 
@@ -319,7 +341,7 @@
   </main>
 
   <script type="module">
-    import { app, PORTAL_CONFIG } from "./config.js";
+    import { app, auth, onAuthStateChanged, PORTAL_CONFIG } from "./config.js";
     import {
       getFirestore, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
       query, orderBy, limit, getDocs, increment, serverTimestamp
@@ -749,20 +771,61 @@
       loadProducts(); loadStockBills(); loadStats(); loadTax();
     });
 
-    // Pilots (Approve / Reject / Delete)
+    // Pilots (Approve / Suspend / Advance Wallet +1000 / Active Areas)
     async function loadPilots() {
       const snap = await getDocs(query(collection(fdb, "pilots"), orderBy("createdAt", "desc"), limit(PAGE)));
       const tb = document.getElementById("pilotTbody"); tb.innerHTML = "";
-      if (snap.empty) { tb.innerHTML = '<tr><td colspan="7">No pilot applications yet.</td></tr>'; return; }
+      const areaBox = document.getElementById("adminActiveAreas");
+      if (snap.empty) {
+        tb.innerHTML = '<tr><td colspan="6">No pilot applications yet.</td></tr>';
+        if (areaBox) areaBox.textContent = "No active pilots yet.";
+        return;
+      }
+      const areaCounts = {};
       snap.forEach(s => {
         const p = s["data"]();
         const pName = p["fullName"] || p["name"] || "-";
-        const pDl = p["dlNumber"] || p["dlNo"] || "-";
         const st = p["status"] || "PENDING";
-        tb.innerHTML += `<tr><td>${pName}</td><td>${p["mobile"]}</td><td>${p["vehicleType"]} • ${p["vehicleNo"]}</td><td>${pDl}</td><td>${p["pan"]}</td><td><span class="badge ${st}">${st}</span></td><td class="no-print"><button class="inline ok" data-act="APPROVED" data-pid="${s["id"]}">OK</button><button class="inline warn" data-act="REJECTED" data-pid="${s["id"]}">Rej</button><button class="inline danger" data-delpilot="${s["id"]}">Del</button></td></tr>`;
+        const adv = Number(p["advanceWallet"] || 0);
+        const areaTxt = `${(p["area"] || "-").toUpperCase()}, ${(p["city"] || "-").toUpperCase()}`;
+        if (st === "APPROVED" && p["onlineStatus"] !== "OFFLINE" && adv > 0) {
+          const k = `${(p["city"] || "UNSPECIFIED").toUpperCase()} — ${(p["area"] || "MAIN").toUpperCase()}`;
+          areaCounts[k] = (areaCounts[k] || 0) + 1;
+        }
+        const lockTag = p["locked"] || adv <= 0 ? ' <span class="badge REJECTED">LOW BAL</span>' : "";
+        tb.innerHTML += `<tr>
+          <td><b>${pName}</b><br><span style="font-size:10px;color:#64748b;">${areaTxt}</span></td>
+          <td>${p["mobile"]}</td>
+          <td>${p["vehicleType"]} • ${p["vehicleNo"] || "-"}</td>
+          <td><b>₹${adv.toFixed(2)}</b>${lockTag}</td>
+          <td><span class="badge ${st}">${st}</span><br><span style="font-size:10px;">${p["onlineStatus"] || "ONLINE"}</span></td>
+          <td class="no-print">
+            <button class="inline ok" data-act="APPROVED" data-pid="${s["id"]}">OK</button>
+            <button class="inline sec" data-addadv="${s["id"]}">+₹1000</button>
+            <button class="inline warn" data-act="SUSPENDED" data-pid="${s["id"]}">Suspend</button>
+            <button class="inline danger" data-delpilot="${s["id"]}">Del</button>
+          </td>
+        </tr>`;
       });
+      if (areaBox) {
+        const keys = Object.keys(areaCounts).sort();
+        areaBox.innerHTML = keys.length
+          ? keys.map(k => `<span class="badge APPROVED" style="margin:2px 4px 2px 0;">${k} (${areaCounts[k]})</span>`).join("")
+          : "Abhi koi ONLINE pilot with positive balance nahi hai.";
+      }
       tb.querySelectorAll("button[data-pid]").forEach(b => b.addEventListener("click", async () => {
-        await updateDoc(doc(fdb, "pilots", b.getAttribute("data-pid")), { status: b.getAttribute("data-act"), updatedAt: serverTimestamp() });
+        const nextSt = b.getAttribute("data-act");
+        const upd = { status: nextSt, updatedAt: serverTimestamp() };
+        if (nextSt === "SUSPENDED") upd["onlineStatus"] = "OFFLINE";
+        await updateDoc(doc(fdb, "pilots", b.getAttribute("data-pid")), upd);
+        loadPilots();
+      }));
+      tb.querySelectorAll("button[data-addadv]").forEach(b => b.addEventListener("click", async () => {
+        const pid = b.getAttribute("data-addadv");
+        if (!confirm(`Pilot ${pid} ke Advance Wallet mein ₹1000 credit karke UNLOCK karein?`)) return;
+        await updateDoc(doc(fdb, "pilots", pid), {
+          advanceWallet: increment(1000), status: "APPROVED", onlineStatus: "ONLINE", locked: false, updatedAt: serverTimestamp()
+        });
         loadPilots();
       }));
       tb.querySelectorAll("button[data-delpilot]").forEach(b => b.addEventListener("click", async () => {
@@ -771,6 +834,97 @@
         loadPilots();
       }));
     }
+
+    // Pilot Advance Recharge Requests (Approve -> Credit Wallet & Auto Unlock)
+    async function loadPilotRecharges() {
+      const tb = document.getElementById("pilotReqTbody");
+      if (!tb) return;
+      tb.innerHTML = "";
+      try {
+        const snap = await getDocs(query(collection(fdb, "pilot_recharges"), orderBy("createdAt", "desc"), limit(PAGE)));
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="5">No advance recharge requests yet.</td></tr>'; return; }
+        snap.forEach(s => {
+          const d = s["data"]();
+          const st = d["status"] || "PENDING";
+          const acts = st === "PENDING"
+            ? `<button class="inline ok" data-apppr="${s["id"]}" data-pmob="${d["pilotMobile"]}" data-pamt="${d["amount"]}">Approve &amp; Unlock</button><button class="inline warn" data-rejpr="${s["id"]}">Rej</button>`
+            : "";
+          tb.innerHTML += `<tr>
+            <td><b>${d["pilotName"] || d["pilotMobile"]}</b><br><span style="font-size:10px;">${d["pilotMobile"]}</span></td>
+            <td>₹${Number(d["amount"] || 0).toFixed(2)}</td>
+            <td style="font-family:monospace;">${d["utr"] || "-"}</td>
+            <td><span class="badge ${st}">${st}</span></td>
+            <td class="no-print">${acts}<button class="inline danger" data-delpr="${s["id"]}">Del</button></td>
+          </tr>`;
+        });
+        tb.querySelectorAll("[data-apppr]").forEach(b => b.addEventListener("click", async () => {
+          const rid = b.getAttribute("data-apppr");
+          const mob = b.getAttribute("data-pmob");
+          const amt = Number(b.getAttribute("data-pamt") || 0);
+          await updateDoc(doc(fdb, "pilot_recharges", rid), { status: "APPROVED", approvedAt: serverTimestamp() });
+          await updateDoc(doc(fdb, "pilots", mob), {
+            advanceWallet: increment(amt), status: "APPROVED", onlineStatus: "ONLINE", locked: false, updatedAt: serverTimestamp()
+          });
+          loadPilotRecharges();
+          loadPilots();
+        }));
+        tb.querySelectorAll("[data-rejpr]").forEach(b => b.addEventListener("click", async () => {
+          await updateDoc(doc(fdb, "pilot_recharges", b.getAttribute("data-rejpr")), { status: "REJECTED" });
+          loadPilotRecharges();
+        }));
+        tb.querySelectorAll("[data-delpr]").forEach(b => b.addEventListener("click", async () => {
+          if (!confirm("Delete recharge request?")) return;
+          await deleteDoc(doc(fdb, "pilot_recharges", b.getAttribute("data-delpr")));
+          loadPilotRecharges();
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="5">${e["message"]}</td></tr>`; }
+    }
+
+    // Passenger Ride Complaints (1-Click Suspend Pilot)
+    async function loadRideComplaints() {
+      const tb = document.getElementById("cmpTbody");
+      if (!tb) return;
+      tb.innerHTML = "";
+      try {
+        const snap = await getDocs(query(collection(fdb, "ride_complaints"), orderBy("createdAt", "desc"), limit(PAGE)));
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="5">No complaints yet.</td></tr>'; return; }
+        snap.forEach(s => {
+          const c = s["data"]();
+          const st = c["status"] || "OPEN";
+          tb.innerHTML += `<tr>
+            <td><b>${c["pilotName"] || c["pilotMobile"]}</b> (${c["pilotMobile"]})<br><span style="font-size:10px;">Ride: ${c["rideNo"] || "-"}</span></td>
+            <td>${c["customerName"] || "-"}<br><span style="font-size:10px;">${c["customerMobile"] || "-"}</span></td>
+            <td>${c["reason"] || "-"}</td>
+            <td><span class="badge ${st === "OPEN" ? "PENDING" : "APPROVED"}">${st}</span></td>
+            <td class="no-print">
+              <button class="inline danger" data-susp="${c["pilotMobile"]}" data-cmpid="${s["id"]}">Suspend Pilot</button>
+              <button class="inline ok" data-rescmp="${s["id"]}">Resolve</button>
+              <button class="inline warn" data-delcmp="${s["id"]}">Del</button>
+            </td>
+          </tr>`;
+        });
+        tb.querySelectorAll("[data-susp]").forEach(b => b.addEventListener("click", async () => {
+          const mob = b.getAttribute("data-susp");
+          const cid = b.getAttribute("data-cmpid");
+          if (!confirm(`Pilot ${mob} ko Active List se SUSPEND / REMOVE karein?`)) return;
+          await updateDoc(doc(fdb, "pilots", mob), { status: "SUSPENDED", onlineStatus: "OFFLINE", locked: true, updatedAt: serverTimestamp() });
+          await updateDoc(doc(fdb, "ride_complaints", cid), { status: "ACTION_TAKEN" });
+          loadRideComplaints();
+          loadPilots();
+        }));
+        tb.querySelectorAll("[data-rescmp]").forEach(b => b.addEventListener("click", async () => {
+          await updateDoc(doc(fdb, "ride_complaints", b.getAttribute("data-rescmp")), { status: "RESOLVED" });
+          loadRideComplaints();
+        }));
+        tb.querySelectorAll("[data-delcmp]").forEach(b => b.addEventListener("click", async () => {
+          if (!confirm("Delete complaint?")) return;
+          await deleteDoc(doc(fdb, "ride_complaints", b.getAttribute("data-delcmp")));
+          loadRideComplaints();
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="5">${e["message"]}</td></tr>`; }
+    }
+    const btnReloadCmp = document.getElementById("btnReloadComplaints");
+    if (btnReloadCmp) btnReloadCmp.addEventListener("click", loadRideComplaints);
     document.getElementById("btnAddPilot").addEventListener("click", async () => {
       const name = document.getElementById("plName").value.trim();
       const mobile = document.getElementById("plMobile").value.trim();
@@ -937,7 +1091,7 @@
     onAuthStateChanged(auth, (user) => {
       if (user && !adminLoadedOnce) {
         adminLoadedOnce = true;
-        loadStats(); loadProducts(); loadStockOrders(); loadFranchises(); loadStockBills(); loadPilots(); loadTax(); loadPaymentSettings();
+        loadStats(); loadProducts(); loadStockOrders(); loadFranchises(); loadStockBills(); loadPilots(); loadPilotRecharges(); loadRideComplaints(); loadTax(); loadPaymentSettings();
       }
     });
 
