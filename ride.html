@@ -215,10 +215,10 @@
             <span id="ptAdvBal" style="font-size:15px;font-weight:800;color:#15803d;">₹0.00</span>
           </div>
           <div style="font-size:11px;color:#166534;margin-bottom:6px;">
-            Har ride complete hone par <b>10% Admin + 1% PV + 5% GST</b> auto katega. Balance <b>₹0 ya kam</b> hone par pilot <b>AUTO LOCK</b> ho jayega. Advance recharge ke liye Admin UPI <b>9165131659-2@ybl</b> par pay karke UTR dalein.
+            Har ride complete hone par <b>10% Admin + 1% PV + 5% GST</b> auto katega. Balance <b>₹0 ya kam</b> hone par pilot <b>AUTO LOCK</b> ho jayega. <b>Minimum ₹100</b> recharge — balance ₹0 hone se <b>pehle ya baad kabhi bhi</b> Admin UPI <b>9165131659-2@ybl</b> par pay karke UTR dalein.
           </div>
           <div class="grid2">
-            <div><label style="margin-top:0;">Recharge Amount (₹)</label><input id="prAmt" type="number" min="100" value="1000" /></div>
+            <div><label style="margin-top:0;">Recharge Amount (₹, Min 100)</label><input id="prAmt" type="number" min="100" step="1" value="100" placeholder="Min ₹100" /></div>
             <div><label style="margin-top:0;">Payment UTR / Ref *</label><input id="prUtr" class="upper" placeholder="UPI / Bank UTR No." /></div>
           </div>
           <button type="button" class="ok" id="btnPilotRecharge" style="margin-top:8px;">Submit Advance Recharge (Auto Unlock on Approval)</button>
@@ -660,7 +660,7 @@
         document.getElementById("ptAdvBal").style.color = isLocked ? "#dc2626" : "#15803d";
         document.getElementById("ptCity").value = p["city"] || "";
         document.getElementById("ptArea").value = p["area"] || "";
-        setMsg("ptMsg", isLocked ? "Advance balance ₹0 hai — Pilot LOCKED hai! Niche ₹1000 recharge submit karke unlock karein." : "Logged in! Live ride alerts ON hain.", isLocked ? "err" : "ok");
+        setMsg("ptMsg", isLocked ? "Advance balance ₹0 hai — Pilot LOCKED hai! Niche ₹100+ recharge submit karke unlock karein." : "Logged in! Live ride alerts ON hain.", isLocked ? "err" : "ok");
         loadPilotTrips();
         startPilotLiveListener();
       } catch (e) { setMsg("ptMsg", e["message"], "err"); }
@@ -792,15 +792,18 @@
       if (!activePilot) return;
       const amt = Number(document.getElementById("prAmt").value) || 0;
       const utr = document.getElementById("prUtr").value.trim().toUpperCase();
-      if (amt <= 0 || !utr) return setMsg("prMsg", "Amount aur Payment UTR zaroori hai.", "err");
-      await addDoc(collection(fdb, "pilot_recharges"), {
-        pilotMobile: activePilot["mobile"],
-        pilotName: activePilot["name"],
-        amount: amt, utr, status: "PENDING",
-        createdAtMs: Date["now"](), createdAt: serverTimestamp()
-      });
-      document.getElementById("prUtr").value = "";
-      setMsg("prMsg", `₹${amt} Advance Recharge request submit ho gayi! Admin approval ke baad wallet update aur auto-unlock ho jayega.`, "ok");
+      if (amt < 100) return setMsg("prMsg", "Minimum recharge ₹100 hai. Kripya ₹100 ya usse zyada amount dalein.", "err");
+      if (!utr) return setMsg("prMsg", "Payment UTR / Ref number zaroori hai.", "err");
+      try {
+        await addDoc(collection(fdb, "pilot_recharges"), {
+          pilotMobile: activePilot["mobile"],
+          pilotName: activePilot["name"],
+          amount: amt, utr, status: "PENDING",
+          createdAtMs: Date["now"](), createdAt: serverTimestamp()
+        });
+        document.getElementById("prUtr").value = "";
+        setMsg("prMsg", `₹${amt} Advance Recharge request submit ho gayi! Admin approval ke baad wallet mein balance add aur (agar lock hai to) auto-unlock ho jayega.`, "ok");
+      } catch (e) { setMsg("prMsg", e["message"], "err"); }
     });
 
     // SUBMIT COMPLAINT AGAINST PILOT
