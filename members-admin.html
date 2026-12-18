@@ -55,6 +55,7 @@
     <div class="nav-links">
       <a href="./index.html">← Home</a>
       <a href="./admin.html">Finance Admin</a>
+      <a href="./boards.html">11 Boards</a>
       <a href="./member.html">Member Panel</a>
     </div>
   </header>
@@ -77,6 +78,7 @@
       <button class="tab-btn active" data-tab="epins">E-PIN Generator</button>
       <button class="tab-btn" data-tab="members">Members Edit / Delete</button>
       <button class="tab-btn" data-tab="training">Training Approvals</button>
+      <button class="tab-btn" data-tab="epinreqs">E-PIN Requests</button>
     </div>
 
     <!-- TAB 1: E-PIN GENERATOR -->
@@ -172,8 +174,21 @@
             <div><label>Training Points Principal</label><input id="edPts" type="number" step="0.01" /></div>
           </div>
 
+          <h3 style="font-size:13px;color:var(--primary);margin:12px 0 4px;">Bank, UPI, Nominee &amp; Address</h3>
+          <div class="grid3">
+            <div><label>UPI ID</label><input id="edUpi" placeholder="UPI ID" /></div>
+            <div><label>Bank Holder</label><input id="edBankHolder" /></div>
+            <div><label>Bank Name</label><input id="edBankName" /></div>
+            <div><label>Bank A/C No.</label><input id="edBankAcc" /></div>
+            <div><label>IFSC Code</label><input id="edIfsc" class="upper" /></div>
+            <div><label>Nominee Name</label><input id="edNominee" /></div>
+            <div><label>Nominee Relation</label><input id="edNomRel" /></div>
+            <div><label>Address</label><input id="edAddress" /></div>
+          </div>
+
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
             <button class="sec inline" id="btnSaveMember">Save Changes</button>
+            <button class="warn inline" id="btnResetPass">Reset Pass → 1234</button>
             <button class="wa inline" id="btnShareMember">WhatsApp / Copy Card</button>
             <button class="warn inline" id="btnZeroPv">Delete / Zero PV</button>
             <button class="warn inline" id="btnZeroWallet">Delete / Zero Wallet</button>
@@ -213,10 +228,27 @@
         </div>
       </div>
     </section>
+
+    <!-- TAB 4: E-PIN REQUESTS (MEMBER -> ADMIN) -->
+    <section id="tab-epinreqs" class="tab-pane hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Member E-PIN Requests (Approve → Auto Generate &amp; Assign)</h2>
+          <button class="inline sec no-print" id="btnLoadEpReqs">Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Member</th><th>Plan / Qty</th><th>Amount ₹</th><th>UTR</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
+            <tbody id="epReqTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
+          </table>
+        </div>
+        <div id="epReqMsg" class="msg hidden"></div>
+      </div>
+    </section>
   </main>
 
   <script type="module">
-    import { app, PORTAL_CONFIG } from "./config.js";
+    import { app, auth, onAuthStateChanged, PORTAL_CONFIG } from "./config.js";
     import {
       getFirestore, collection, doc, getDoc, setDoc, updateDoc, deleteDoc,
       query, orderBy, limit, getDocs, increment, serverTimestamp
@@ -289,6 +321,7 @@
         if (t === "epins") loadEpins();
         if (t === "members") loadMembers();
         if (t === "training") loadTraining();
+        if (t === "epinreqs") loadEpinRequests();
       });
     });
 
@@ -464,6 +497,14 @@
       document.getElementById("edCash").value = m["cashWallet"] || 0;
       document.getElementById("edUpg").value = m["upgradeWallet"] || 0;
       document.getElementById("edPts").value = m["trainingPointsPrincipal"] || 0;
+      document.getElementById("edUpi").value = m["upiId"] || "";
+      document.getElementById("edBankHolder").value = m["bankHolder"] || "";
+      document.getElementById("edBankName").value = m["bankName"] || "";
+      document.getElementById("edBankAcc").value = m["bankAcc"] || "";
+      document.getElementById("edIfsc").value = m["ifsc"] || "";
+      document.getElementById("edNominee").value = m["nomineeName"] || "";
+      document.getElementById("edNomRel").value = m["nomineeRel"] || "";
+      document.getElementById("edAddress").value = m["address"] || "";
       setMsg("mSearchMsg", `Loaded ${cleanId}.`, "ok");
       setMsg("mEditMsg", "Changes karke Save Changes dabayein.");
     }
@@ -507,7 +548,15 @@
           cashWallet: Number(document.getElementById("edCash").value) || 0,
           upgradeWallet: Number(document.getElementById("edUpg").value) || 0,
           trainingPointsPrincipal: Number(document.getElementById("edPts").value) || 0,
-          trainingPointsUpdatedAtMs: Date["now"]()
+          trainingPointsUpdatedAtMs: Date["now"](),
+          upiId: document.getElementById("edUpi").value.trim(),
+          bankHolder: document.getElementById("edBankHolder").value.trim(),
+          bankName: document.getElementById("edBankName").value.trim(),
+          bankAcc: document.getElementById("edBankAcc").value.trim(),
+          ifsc: document.getElementById("edIfsc").value.trim().toUpperCase(),
+          nomineeName: document.getElementById("edNominee").value.trim(),
+          nomineeRel: document.getElementById("edNomRel").value.trim(),
+          address: document.getElementById("edAddress").value.trim()
         });
         setMsg("mEditMsg", `Saved changes for ${activeEditId}.`, "ok");
         loadMembers();
@@ -631,8 +680,107 @@
     }
     document.getElementById("btnLoadTr").addEventListener("click", loadTraining);
 
-    // Initial load
-    loadEpins();
+    // Reset Member Password to 1234
+    const btnResetPass = document.getElementById("btnResetPass");
+    if (btnResetPass) {
+      btnResetPass.addEventListener("click", async () => {
+        const mid = activeEditId || "";
+        if (!mid) return setMsg("mEditMsg", "Pehle member search/select karein.", "err");
+        if (!confirm(`Member ${mid} ka password reset karke "1234" karein?`)) return;
+        await updateDoc(doc(fdb, "members", mid), { password: "1234", updatedAt: serverTimestamp() });
+        setMsg("mEditMsg", `${mid} ka password "1234" par reset ho gaya.`, "ok");
+      });
+    }
+
+    // E-PIN Requests Queue (Approve -> Auto Generate & Assign to Member)
+    function makeRandomPinCode(planCode) {
+      const pfx = planPrefix(planCode);
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = pfx + "-";
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+    async function loadEpinRequests() {
+      const tb = document.getElementById("epReqTbody");
+      try {
+        const snap = await getDocs(query(collection(fdb, "epin_requests"), orderBy("createdAt", "desc"), limit(PAGE)));
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="6">No E-PIN requests yet.</td></tr>'; return; }
+        tb.innerHTML = "";
+        snap.forEach(s => {
+          const d = s["data"]();
+          const st = d["status"] || "PENDING";
+          const acts = st === "PENDING"
+            ? `<button class="inline ok" data-appep="${s["id"]}">Approve &amp; Send</button><button class="inline warn" data-rejep="${s["id"]}">Reject</button>`
+            : "";
+          tb.innerHTML += `<tr>
+            <td><b>${d["memberId"] || "-"}</b><br/><span style="font-size:10px;color:var(--muted);">${d["memberName"] || ""}</span></td>
+            <td>${d["planCode"]} × <b>${d["qty"] || 1}</b></td>
+            <td>₹${d["amount"] || 0}</td>
+            <td style="font-family:monospace;">${d["utr"] || "-"}</td>
+            <td><span class="badge ${st}">${st}</span></td>
+            <td class="no-print">${acts}<button class="inline danger" data-delep="${s["id"]}">Del</button></td>
+          </tr>`;
+        });
+        tb.querySelectorAll("[data-appep]").forEach(b => b.addEventListener("click", async () => {
+          const rid = b.getAttribute("data-appep");
+          const rSnap = await getDoc(doc(fdb, "epin_requests", rid));
+          if (!rSnap.exists()) return;
+          const d = rSnap["data"]();
+          const qty = Math.max(1, Math.min(100, Number(d["qty"]) || 1));
+          const planCode = d["planCode"] || "CP10";
+          const pvMap = { CP10: 10, TR100: 100, SMPL190: 190 };
+          const entryPv = pvMap[planCode] || 10;
+          const created = [];
+          for (let i = 0; i < qty; i++) {
+            const code = makeRandomPinCode(planCode);
+            await setDoc(doc(fdb, "epins", code), {
+              code, planCode, entryPv, status: "UNUSED",
+              assignedMemberId: d["memberId"] || "",
+              assignedMemberName: d["memberName"] || "",
+              note: `ReqUTR:${d["utr"] || "-"}`,
+              createdAt: serverTimestamp()
+            });
+            created.push(code);
+          }
+          await updateDoc(doc(fdb, "epin_requests", rid), {
+            status: "APPROVED", generatedPins: created, approvedAt: serverTimestamp()
+          });
+          const lines = [
+            "*MAGICLIFES — E-PIN REQUEST APPROVED*",
+            `Member: ${d["memberId"]} (${d["memberName"] || ""})`,
+            `Plan: ${planCode} • Qty: ${created.length}`,
+            `UTR: ${d["utr"] || "-"}`,
+            `Your E-PIN(s):`,
+            ...created
+          ];
+          openShareBox(`E-PINs Approved (${created.length})`, lines.join("\n"), d["mobile"] || "");
+          loadEpinRequests();
+          loadEpins();
+        }));
+        tb.querySelectorAll("[data-rejep]").forEach(b => b.addEventListener("click", async () => {
+          await updateDoc(doc(fdb, "epin_requests", b.getAttribute("data-rejep")), { status: "REJECTED" });
+          loadEpinRequests();
+        }));
+        tb.querySelectorAll("[data-delep]").forEach(b => b.addEventListener("click", async () => {
+          if (!confirm("Delete E-PIN request?")) return;
+          await deleteDoc(doc(fdb, "epin_requests", b.getAttribute("data-delep")));
+          loadEpinRequests();
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="6">${e["message"]}</td></tr>`; }
+    }
+    document.getElementById("btnLoadEpReqs").addEventListener("click", loadEpinRequests);
+
+    // Wait for Auth session so Loading... never gets stuck
+    let maLoadedOnce = false;
+    onAuthStateChanged(auth, (user) => {
+      if (user && !maLoadedOnce) {
+        maLoadedOnce = true;
+        loadEpins();
+        loadMembers();
+        loadTraining();
+        loadEpinRequests();
+      }
+    });
   </script>
 </body>
 </html>
