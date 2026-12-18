@@ -41,6 +41,7 @@
     table { width:100%; border-collapse:collapse; font-size:12px; min-width:540px; }
     th,td { border-bottom:1px solid var(--border); padding:6px 5px; text-align:left; vertical-align:middle; }
     th { background:#f8fafc; color:var(--muted); white-space:nowrap; }
+    .badge { display:inline-block; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:700; background:#fef3c7; color:#b45309; }
     .hidden { display:none; }
     @media print { header, .no-print, .tabs { display:none !important; } body { background:#fff; } }
   </style>
@@ -49,17 +50,18 @@
   <header>
     <div>
       <h1>Magiclifes — Closing & Payout Engine</h1>
-      <div style="font-size:11px;opacity:.9;">Binary Session Closing (Weaker ZERO) • TR100 18% Royalty • 4% Self/Sponsor • TDS & WhatsApp</div>
+      <div style="font-size:11px;opacity:.9;">Binary (Weaker ZERO) • TR100 18% Cumulative Royalty (2/2/3/3/4/4%) • 4% Self/Sponsor</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
+      <a href="./boards.html">11 Boards</a>
       <a href="./admin.html">Finance Admin</a>
       <a href="./members-admin.html">Members Admin</a>
     </div>
   </header>
 
   <main class="container">
-    <div class="tabs">
+    <div class="tabs no-print">
       <button class="tab-btn active" data-tab="binary">Daily Binary Closing</button>
       <button class="tab-btn" data-tab="royalty">Monthly 18% Royalty + 4%</button>
       <button class="tab-btn" data-tab="history">Closings History</button>
@@ -110,14 +112,14 @@
       </div>
     </section>
 
-    <!-- TAB 2: MONTHLY TR100 18% ROYALTY + 4% SELF/SPONSOR -->
+    <!-- TAB 2: MONTHLY TR100 18% CUMULATIVE ROYALTY (2/2/3/3/4/4%) + 4% -->
     <section id="tab-royalty" class="tab-pane hidden">
       <div class="card">
         <h2>Monthly Pool Summary (Live Unsettled Pool)</h2>
         <div class="kpis">
-          <div class="kpi"><div class="lbl">Product Purchase PV</div><div class="val" id="kProdPv">0</div></div>
-          <div class="kpi"><div class="lbl">Training Fee PV</div><div class="val" id="kTrPv">0</div></div>
-          <div class="kpi"><div class="lbl">Ride 1% PV</div><div class="val" id="kRidePv">0</div></div>
+          <div class="kpi"><div class="lbl">Product Purchase PV</div><div class="val" id="kProdPv">0.00</div></div>
+          <div class="kpi"><div class="lbl">Training Fee PV</div><div class="val" id="kTrPv">0.00</div></div>
+          <div class="kpi"><div class="lbl">Ride 1% PV</div><div class="val" id="kRidePv">0.00</div></div>
           <div class="kpi"><div class="lbl">Total 18% Royalty ₹</div><div class="val" id="kRoyAmt">₹0.00</div></div>
         </div>
         <div class="grid2" style="margin-top:10px;">
@@ -125,17 +127,29 @@
             <label>TDS % on Royalty & 4% Payout</label>
             <input id="royTds" type="number" min="0" max="30" step="0.5" value="5" />
           </div>
-          <div>
-            <label>Qualified TR100 Royalty IDs (comma separated)</label>
-            <input id="royIds" class="upper" placeholder="e.g. TR1001, TR1002" />
-          </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-          <button class="inline sec" id="btnLoadPool">Refresh Pool & Auto-Load TR100</button>
+          <button class="inline sec" id="btnLoadPool">Refresh Pool & Slab Preview</button>
           <button class="inline" id="btnRun4Pct">Credit 4% (CP/SMPL=Self, TR100=Sponsor)</button>
-          <button class="inline danger" id="btnRunRoyalty">Distribute 18% Royalty Pool</button>
+          <button class="inline danger" id="btnRunRoyalty">Distribute 18% Cumulative Royalty</button>
         </div>
-        <div id="royMsg" class="msg">CP/SMPL repurchase ka 4% buyer ke wallet mein, aur TR100 ka 4% Sponsor ko. 18% Royalty sirf TR100 achievers mein.</div>
+        <div id="royMsg" class="msg">Slabs: B1=2%, B3=2%, B5=3%, B7=3%, B9=4%, B11=4% (Total 18%). Upar ke board par jaane par bhi member niche ke pools mein bana rehta hai.</div>
+
+        <h2 style="font-size:14px;margin:12px 0 6px;">Slab-wise Pool Preview</h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Pool</th><th>%</th><th>Amount ₹</th><th>TR100 IDs</th><th>Per-ID Gross ₹</th></tr></thead>
+            <tbody id="cSlabTbody"><tr><td colspan="5">Refresh dabakar preview dekhein.</td></tr></tbody>
+          </table>
+        </div>
+
+        <h2 style="font-size:14px;margin:12px 0 6px;">TR100 Member-wise Cumulative Payout</h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>TR100 ID</th><th>Name</th><th>Board</th><th>Pools</th><th>Gross ₹</th><th>10% Admin</th><th>TDS ₹</th><th>Net ₹</th></tr></thead>
+            <tbody id="cRoyTbody"><tr><td colspan="8">Refresh dabakar preview dekhein.</td></tr></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -144,11 +158,11 @@
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
           <h2 style="margin:0;">Closings History (Latest 25)</h2>
-          <button class="inline sec" id="btnLoadHist">Refresh</button>
+          <button class="inline sec no-print" id="btnLoadHist">Refresh</button>
         </div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Closing No</th><th>Type</th><th>Plan/Pool</th><th>Count</th><th>Gross ₹</th><th>Admin ₹</th><th>Net ₹</th><th>Share</th></tr></thead>
+            <thead><tr><th>Closing No</th><th>Type</th><th>Plan/Pool</th><th>Count</th><th>Gross ₹</th><th>Admin ₹</th><th>Net ₹</th><th class="no-print">Share</th></tr></thead>
             <tbody id="histTbody"><tr><td colspan="8">Loading...</td></tr></tbody>
           </table>
         </div>
@@ -157,139 +171,152 @@
   </main>
 
   <script type="module">
-    import { app, PORTAL_CONFIG, calculatePayoutWaterfall } from "./config.js";
+    import { app, auth, onAuthStateChanged, PORTAL_CONFIG, calculatePayoutWaterfall } from "./config.js";
     import {
       getFirestore, collection, doc, setDoc, updateDoc, addDoc, getDoc,
       query, where, orderBy, limit, getDocs, increment, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const fdb = getFirestore(app);
-    const PAGE = PORTAL_CONFIG.pageSize || 25;
+    const PAGE = PORTAL_CONFIG["pageSize"] || 25;
+    const ROYALTY_SLABS = [
+      { board: 1, pct: 2 },
+      { board: 3, pct: 2 },
+      { board: 5, pct: 3 },
+      { board: 7, pct: 3 },
+      { board: 9, pct: 4 },
+      { board: 11, pct: 4 }
+    ];
+
     let binPreviewRows = [];
     let poolData = { prodPv: 0, trPv: 0, ridePv: 0, totalPv: 0, royaltyRs: 0 };
+    let lastSlabSummary = [];
+    let lastRoyPayouts = [];
 
-    const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+    const setMsg = (id, text, type = "") => {
+      const el = document.getElementById(id);
+      el.className = "msg " + type;
+      el.textContent = text;
+    };
 
+    // Share Box
+    let currentShareText = "";
     function openShareBox(title, text) {
+      currentShareText = text;
       document.getElementById("shareTitle").textContent = title;
       document.getElementById("shareText").value = text;
-      document.getElementById("shareMsg").classList.add("hidden");
       document.getElementById("shareCard").classList.remove("hidden");
+      document.getElementById("shareMsg").classList.add("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
-    document.getElementById("btnCopyShare").addEventListener("click", async () => {
-      const txt = document.getElementById("shareText").value;
-      document.getElementById("shareText").select();
-      try { await navigator.clipboard.writeText(txt); setMsg("shareMsg", "Report copy ho gaya!", "ok"); }
-      catch (_) { document.execCommand("copy"); setMsg("shareMsg", "Report copy ho gaya!", "ok"); }
-      document.getElementById("shareMsg").classList.remove("hidden");
-    });
-    document.getElementById("btnWaShare").addEventListener("click", () => {
-      const txt = encodeURIComponent(document.getElementById("shareText").value);
-      window.open(`https://wa.me/?text=${txt}`, "_blank");
-    });
     document.getElementById("btnCloseShare").addEventListener("click", () => {
       document.getElementById("shareCard").classList.add("hidden");
     });
-
-    document.querySelectorAll("input.upper").forEach(inp => {
-      inp.addEventListener("input", () => {
-        const s = inp.selectionStart, e = inp.selectionEnd;
-        inp.value = inp.value.toUpperCase();
-        try { inp.setSelectionRange(s, e); } catch (_) {}
-      });
+    document.getElementById("btnCopyShare").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(currentShareText);
+        setMsg("shareMsg", "Report copy ho gaya! WhatsApp par paste karein.", "ok");
+      } catch (_) {
+        const ta = document.getElementById("shareText");
+        ta.select();
+        document.execCommand("copy");
+        setMsg("shareMsg", "Report copy ho gaya!", "ok");
+      }
+    });
+    document.getElementById("btnWaShare").addEventListener("click", () => {
+      window.open("https://wa.me/?text=" + encodeURIComponent(currentShareText), "_blank");
     });
 
+    // Tabs
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
-        const target = btn.getAttribute("data-tab");
-        document.getElementById("tab-" + target).classList.remove("hidden");
-        if (target === "royalty") loadPoolSummary();
-        if (target === "history") loadHistory();
+        const t = btn.getAttribute("data-tab");
+        document.getElementById("tab-" + t).classList.remove("hidden");
+        if (t === "royalty") loadPoolSummary();
+        if (t === "history") loadHistory();
       });
     });
 
+    // ===== 1. DAILY BINARY SESSION CLOSING =====
     async function previewBinary() {
       const planCode = document.getElementById("binPlan").value;
       const tdsPct = Math.max(0, Number(document.getElementById("binTds").value) || 0);
-      const pct = PORTAL_CONFIG.plans[planCode]?.pairPayoutPct || 50;
       const tb = document.getElementById("binTbody");
       tb.innerHTML = '<tr><td colspan="8">Checking members...</td></tr>';
       binPreviewRows = [];
       try {
-        const snap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", planCode)));
+        const snap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", planCode), limit(300)));
         snap.forEach(s => {
           const m = s["data"]();
           const lpv = Number(m["leftPv"] || 0);
           const rpv = Number(m["rightPv"] || 0);
           const matched = Math.min(lpv, rpv);
           if (matched <= 0) return;
-          const gross = Number(((matched * pct) / 100).toFixed(2));
+          const gross = Number((matched * 0.5).toFixed(2));
           const wf = calculatePayoutWaterfall(gross, tdsPct);
           binPreviewRows.push({
-            memberId: s["id"],
-            memberName: m["name"] || s["id"],
-            pan: (m["pan"] || "NO_PAN").toUpperCase(),
+            id: s["id"],
+            name: m["name"] || "-",
+            pan: m["pan"] || "NA",
+            planCode,
             lpv, rpv, matched,
-            newLpv: Number((lpv - matched).toFixed(2)),
-            newRpv: Number((rpv - matched).toFixed(2)),
-            gross: wf.gross, adminCharge: wf.adminCharge, tds: wf.tds, netPayable: wf.netPayable
+            newL: lpv > rpv ? Number((lpv - matched).toFixed(2)) : 0,
+            newR: rpv > lpv ? Number((rpv - matched).toFixed(2)) : 0,
+            gross: wf["gross"],
+            adminCharge: wf["adminCharge"],
+            tds: wf["tds"],
+            netPayable: wf["netPayable"]
           });
         });
-        tb.innerHTML = "";
-        if (binPreviewRows.length === 0) {
-          tb.innerHTML = '<tr><td colspan="8">Is plan mein koi matching PV nahi mila.</td></tr>';
-          setMsg("binMsg", `${planCode}: 0 members matched.`, "");
+        if (!binPreviewRows.length) {
+          tb.innerHTML = '<tr><td colspan="8">Koi matching PV nahi mila.</td></tr>';
+          setMsg("binMsg", `${planCode} mein abhi koi matchable pair nahi hai.`, "");
           return;
         }
+        tb.innerHTML = "";
         binPreviewRows.forEach(r => {
-          tb.innerHTML += `<tr>
-            <td><b>${r.memberId}</b></td><td>${r.memberName}</td>
-            <td>${r.lpv} / ${r.rpv}</td><td><b>${r.matched}</b></td>
-            <td>₹${r.gross.toFixed(2)}</td><td>₹${r.adminCharge.toFixed(2)}</td>
-            <td>₹${r.tds.toFixed(2)}</td><td><b>₹${r.netPayable.toFixed(2)}</b></td>
-          </tr>`;
+          tb.innerHTML += `<tr><td><b>${r["id"]}</b></td><td>${r["name"]}</td><td>${r["lpv"]} / ${r["rpv"]}</td><td>${r["matched"]}</td><td>₹${r["gross"].toFixed(2)}</td><td>₹${r["adminCharge"].toFixed(2)}</td><td>₹${r["tds"].toFixed(2)}</td><td><b>₹${r["netPayable"].toFixed(2)}</b></td></tr>`;
         });
-        setMsg("binMsg", `${planCode}: ${binPreviewRows.length} members match hue. Verify karke "Run Binary Session Closing" dabayein.`, "ok");
-      } catch (e) { setMsg("binMsg", e.message, "err"); }
+        setMsg("binMsg", `${binPreviewRows.length} IDs match huye. Ab "Run Binary Session Closing" daba sakte hain.`, "ok");
+      } catch (e) { setMsg("binMsg", e["message"], "err"); }
     }
     document.getElementById("btnPreviewBin").addEventListener("click", previewBinary);
 
     document.getElementById("btnRunBin").addEventListener("click", async () => {
-      if (binPreviewRows.length === 0) { await previewBinary(); if (binPreviewRows.length === 0) return; }
+      if (!binPreviewRows.length) await previewBinary();
+      if (!binPreviewRows.length) return;
       const planCode = document.getElementById("binPlan").value;
-      if (!confirm(`${planCode} ke ${binPreviewRows.length} members ka Session Closing run karein? Weaker side PV ZERO ho jayega.`)) return;
+      if (!confirm(`${planCode} ke ${binPreviewRows.length} members ka binary closing run karein? Weaker side PV ZERO ho jayega.`)) return;
 
-      let sumGross = 0, sumAdmin = 0, sumTds = 0, sumNet = 0;
       const closingNo = `BIN-${planCode}-${String(Date["now"]()).slice(-5)}`;
-      const waLines = [`*MAGICLIFES — BINARY CLOSING REPORT*`, `Closing: ${closingNo} | Plan: ${planCode}`, "---"];
-
+      let sumGross = 0, sumAdmin = 0, sumTds = 0, sumNet = 0;
       try {
         for (const r of binPreviewRows) {
-          sumGross += r.gross; sumAdmin += r.adminCharge; sumTds += r.tds; sumNet += r.netPayable;
-          await updateDoc(doc(fdb, "members", r.memberId), {
-            leftPv: r.newLpv, rightPv: r.newRpv,
-            cashWallet: increment(r.netPayable)
+          await updateDoc(doc(fdb, "members", r["id"]), {
+            leftPv: r["newL"],
+            rightPv: r["newR"],
+            cashWallet: increment(r["netPayable"])
           });
           await addDoc(collection(fdb, "tds_ledger"), {
-            memberId: r.memberId, pan: r.pan, planCode,
+            memberId: r["id"], pan: r["pan"], planCode,
             sourceType: "BINARY_CLOSING", closingNo,
-            gross: r.gross, adminCharge: r.adminCharge, tds: r.tds, net: r.netPayable,
+            gross: r["gross"], adminCharge: r["adminCharge"], tds: r["tds"], net: r["netPayable"],
             createdAt: serverTimestamp()
           });
-          waLines.push(`${r.memberId} (${r.matched} PV): Net Rs.${r.netPayable.toFixed(2)} (TDS Rs.${r.tds.toFixed(2)})`);
+          sumGross += r["gross"]; sumAdmin += r["adminCharge"]; sumTds += r["tds"]; sumNet += r["netPayable"];
         }
         const reportText = [
-          ...waLines, "---",
-          `Members: ${binPreviewRows.length}`,
+          `*MAGICLIFES — BINARY CLOSING (${planCode})*`,
+          `Closing: ${closingNo} | Members: ${binPreviewRows.length}`,
           `Gross: Rs.${sumGross.toFixed(2)} | 10% Admin: Rs.${sumAdmin.toFixed(2)} | TDS: Rs.${sumTds.toFixed(2)}`,
-          `*Total Net Paid: Rs.${sumNet.toFixed(2)}*`
+          `*Total Net Credited: Rs.${sumNet.toFixed(2)}*`,
+          "Weaker side PV set to ZERO."
         ].join("\n");
-
         await addDoc(collection(fdb, "closings"), {
-          closingNo, type: "BINARY_CLOSING", target: planCode, count: binPreviewRows.length,
+          closingNo, type: "BINARY", target: planCode, count: binPreviewRows.length,
           gross: Number(sumGross.toFixed(2)), adminCharge: Number(sumAdmin.toFixed(2)),
           tds: Number(sumTds.toFixed(2)), net: Number(sumNet.toFixed(2)),
           reportText, createdAtMs: Date["now"](), createdAt: serverTimestamp()
@@ -299,14 +326,14 @@
           totalTds: increment(Number(sumTds.toFixed(2))),
           totalPayouts: increment(Number(sumNet.toFixed(2)))
         }, { merge: true });
-
-        setMsg("binMsg", `Closing ${closingNo} complete! Net ₹${sumNet.toFixed(2)} credited.`, "ok");
+        setMsg("binMsg", `Binary Closing ${closingNo} done! Net ₹${sumNet.toFixed(2)} credited.`, "ok");
         openShareBox(`Binary Closing — ${closingNo}`, reportText);
         binPreviewRows = [];
-        document.getElementById("binTbody").innerHTML = '<tr><td colspan="8">Closing done.</td></tr>';
-      } catch (e) { setMsg("binMsg", e.message, "err"); }
+        document.getElementById("binTbody").innerHTML = '<tr><td colspan="8">Closing complete.</td></tr>';
+      } catch (e) { setMsg("binMsg", e["message"], "err"); }
     });
 
+    // ===== 2. MONTHLY TR100 18% CUMULATIVE ROYALTY (2/2/3/3/4/4%) + 4% =====
     async function loadPoolSummary() {
       try {
         const gSnap = await getDoc(doc(fdb, "stats", "global"));
@@ -336,13 +363,64 @@
         document.getElementById("kRidePv").textContent = ridePv.toFixed(2);
         document.getElementById("kRoyAmt").textContent = "₹" + royaltyRs.toFixed(2);
 
-        if (!document.getElementById("royIds").value.trim()) {
-          const trSnap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", "TR100"), limit(100)));
-          const ids = [];
-          trSnap.forEach(s => ids.push(s["id"]));
-          document.getElementById("royIds").value = ids.join(", ");
+        const trSnap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", "TR100"), limit(300)));
+        const trMembers = [];
+        const memberMap = {};
+        trSnap.forEach(s => {
+          const d = s["data"]();
+          const b = Math.min(11, Math.max(1, Number(d["currentBoard"] || 1)));
+          const obj = { id: s["id"], name: d["name"] || "-", pan: d["pan"] || "NA", board: b, pools: [], gross: 0 };
+          trMembers.push(obj);
+          memberMap[obj["id"]] = obj;
+        });
+
+        lastSlabSummary = [];
+        ROYALTY_SLABS.forEach(sl => {
+          const poolRs = Number(((totalPv * sl["pct"]) / 100).toFixed(2));
+          const qual = trMembers.filter(m => m["board"] >= sl["board"]);
+          const perId = qual.length ? Number((poolRs / qual.length).toFixed(2)) : 0;
+          lastSlabSummary.push({ board: sl["board"], pct: sl["pct"], poolRs, count: qual.length, perId });
+          qual.forEach(m => {
+            memberMap[m["id"]]["pools"].push(`B${sl["board"]}`);
+            memberMap[m["id"]]["gross"] += perId;
+          });
+        });
+
+        const tdsPct = Math.max(0, Number(document.getElementById("royTds").value) || 0);
+        lastRoyPayouts = trMembers
+          .filter(x => x["pools"].length > 0)
+          .map(x => {
+            const wf = calculatePayoutWaterfall(Number(x["gross"].toFixed(2)), tdsPct);
+            return {
+              id: x["id"],
+              name: x["name"],
+              pan: x["pan"],
+              board: x["board"],
+              pools: x["pools"].join("+"),
+              gross: wf["gross"],
+              adminCharge: wf["adminCharge"],
+              tds: wf["tds"],
+              netPayable: wf["netPayable"]
+            };
+          })
+          .sort((a, b) => b["board"] - a["board"]);
+
+        const stb = document.getElementById("cSlabTbody");
+        stb.innerHTML = "";
+        lastSlabSummary.forEach(sl => {
+          stb.innerHTML += `<tr><td><b>B#${sl["board"]}+ Pool</b></td><td>${sl["pct"]}%</td><td>₹${sl["poolRs"].toFixed(2)}</td><td><b>${sl["count"]}</b></td><td>₹${sl["perId"].toFixed(2)}</td></tr>`;
+        });
+
+        const rtb = document.getElementById("cRoyTbody");
+        if (!lastRoyPayouts.length) {
+          rtb.innerHTML = '<tr><td colspan="8">Koi TR100 achiever abhi active nahi hai.</td></tr>';
+        } else {
+          rtb.innerHTML = "";
+          lastRoyPayouts.forEach(p => {
+            rtb.innerHTML += `<tr><td><b>${p["id"]}</b></td><td>${p["name"]}</td><td>#${p["board"]}</td><td><span class="badge">${p["pools"]}</span></td><td>₹${p["gross"].toFixed(2)}</td><td>₹${p["adminCharge"].toFixed(2)}</td><td>₹${p["tds"].toFixed(2)}</td><td><b>₹${p["netPayable"].toFixed(2)}</b></td></tr>`;
+          });
         }
-      } catch (e) { setMsg("royMsg", e.message, "err"); }
+      } catch (e) { setMsg("royMsg", e["message"], "err"); }
     }
     document.getElementById("btnLoadPool").addEventListener("click", loadPoolSummary);
 
@@ -362,16 +440,16 @@
           const gross = Number(((pv * 4) / 100).toFixed(2));
           const wf = calculatePayoutWaterfall(gross, tdsPct);
           if (targetId && targetId !== "ADMIN_ROOT") {
-            await updateDoc(doc(fdb, "members", targetId), { cashWallet: increment(wf.netPayable) });
+            await updateDoc(doc(fdb, "members", targetId), { cashWallet: increment(wf["netPayable"]) });
             await addDoc(collection(fdb, "tds_ledger"), {
               memberId: targetId, pan: d["memberPan"] || "NA", planCode: d["buyerPlanCode"] || "",
               sourceType: d["directBonusTargetType"] === "SPONSOR_WALLET" ? "DIRECT_4_SPONSOR" : "SELF_4_REPURCHASE",
-              closingNo, gross: wf.gross, adminCharge: wf.adminCharge, tds: wf.tds, net: wf.netPayable,
+              closingNo, gross: wf["gross"], adminCharge: wf["adminCharge"], tds: wf["tds"], net: wf["netPayable"],
               createdAt: serverTimestamp()
             });
           }
           await updateDoc(doc(fdb, "member_sales", s["id"]), { fourPctSettled: true });
-          count++; sumGross += wf.gross; sumAdmin += wf.adminCharge; sumTds += wf.tds; sumNet += wf.netPayable;
+          count++; sumGross += wf["gross"]; sumAdmin += wf["adminCharge"]; sumTds += wf["tds"]; sumNet += wf["netPayable"];
         }
         if (count === 0) return setMsg("royMsg", "Koi pending 4% bill nahi mila.", "");
         const reportText = [
@@ -393,28 +471,28 @@
         }, { merge: true });
         setMsg("royMsg", `4% closing done! ${count} bills • Net ₹${sumNet.toFixed(2)} credited.`, "ok");
         openShareBox(`4% Bonus Report — ${closingNo}`, reportText);
-      } catch (e) { setMsg("royMsg", e.message, "err"); }
+      } catch (e) { setMsg("royMsg", e["message"], "err"); }
     });
 
     document.getElementById("btnRunRoyalty").addEventListener("click", async () => {
       await loadPoolSummary();
-      const rawIds = document.getElementById("royIds").value.split(",").map(x => x.trim().toUpperCase()).filter(Boolean);
-      const ids = Array.from(new Set(rawIds));
-      if (ids.length === 0) return setMsg("royMsg", "Kam se kam 1 qualified TR100 ID dalein.", "err");
-      if (poolData.royaltyRs <= 0) return setMsg("royMsg", "18% Royalty pool abhi ₹0 hai.", "err");
-      const tdsPct = Math.max(0, Number(document.getElementById("royTds").value) || 0);
-      const grossPerId = Number((poolData.royaltyRs / ids.length).toFixed(2));
-      const wf = calculatePayoutWaterfall(grossPerId, tdsPct);
-      if (!confirm(`₹${poolData.royaltyRs.toFixed(2)} pool ko ${ids.length} TR100 achievers mein baantein (Gross ₹${grossPerId}/ID, Net ₹${wf.netPayable}/ID)?`)) return;
+      if (!lastRoyPayouts.length) return setMsg("royMsg", "Koi qualified TR100 achiever nahi mila.", "err");
+      if (poolData["royaltyRs"] <= 0) return setMsg("royMsg", "18% Royalty pool abhi ₹0 hai.", "err");
+
+      let sumGross = 0, sumAdmin = 0, sumTds = 0, sumNet = 0;
+      lastRoyPayouts.forEach(p => {
+        sumGross += p["gross"]; sumAdmin += p["adminCharge"]; sumTds += p["tds"]; sumNet += p["netPayable"];
+      });
+      if (!confirm(`Cumulative 18% Royalty (2/2/3/3/4/4%) ${lastRoyPayouts.length} TR100 IDs mein distribute karein (Total Net ₹${sumNet.toFixed(2)})?`)) return;
 
       const closingNo = `ROY18-${String(Date["now"]()).slice(-5)}`;
       try {
-        for (const mid of ids) {
-          await updateDoc(doc(fdb, "members", mid), { cashWallet: increment(wf.netPayable) });
+        for (const p of lastRoyPayouts) {
+          await updateDoc(doc(fdb, "members", p["id"]), { cashWallet: increment(p["netPayable"]) });
           await addDoc(collection(fdb, "tds_ledger"), {
-            memberId: mid, pan: "TR100_ROYALTY", planCode: "TR100",
-            sourceType: "MONTHLY_ROYALTY_18", closingNo,
-            gross: wf.gross, adminCharge: wf.adminCharge, tds: wf.tds, net: wf.netPayable,
+            memberId: p["id"], pan: p["pan"], planCode: "TR100",
+            sourceType: `ROYALTY_${p["pools"]}`, closingNo,
+            gross: p["gross"], adminCharge: p["adminCharge"], tds: p["tds"], net: p["netPayable"],
             createdAt: serverTimestamp()
           });
         }
@@ -428,32 +506,35 @@
         }
         await setDoc(doc(fdb, "stats", "global"), {
           rideRoyaltyPv: 0,
-          totalAdminCharge: increment(Number((wf.adminCharge * ids.length).toFixed(2))),
-          totalTds: increment(Number((wf.tds * ids.length).toFixed(2))),
-          totalPayouts: increment(Number((wf.netPayable * ids.length).toFixed(2)))
+          totalAdminCharge: increment(Number(sumAdmin.toFixed(2))),
+          totalTds: increment(Number(sumTds.toFixed(2))),
+          totalPayouts: increment(Number(sumNet.toFixed(2)))
         }, { merge: true });
 
         const reportText = [
-          "*MAGICLIFES — 18% TR100 ROYALTY REPORT*",
-          `Closing: ${closingNo} | Pool PV: ${poolData.totalPv}`,
-          `Total 18% Pool: Rs.${poolData.royaltyRs.toFixed(2)}`,
-          `TR100 Achievers (${ids.length}): ${ids.join(", ")}`,
-          `Per ID Gross: Rs.${grossPerId.toFixed(2)} | 10% Admin: Rs.${wf.adminCharge.toFixed(2)} | TDS: Rs.${wf.tds.toFixed(2)}`,
-          `*Per ID Net Credited: Rs.${wf.netPayable.toFixed(2)}*`
+          "*MAGICLIFES — 18% CUMULATIVE ROYALTY CLOSING*",
+          `Closing: ${closingNo} | Pool PV: ${poolData["totalPv"].toFixed(2)}`,
+          `Gross: Rs.${sumGross.toFixed(2)} | 10% Admin: Rs.${sumAdmin.toFixed(2)} | TDS: Rs.${sumTds.toFixed(2)}`,
+          `*Total Net Credited: Rs.${sumNet.toFixed(2)}*`,
+          "---",
+          ...lastSlabSummary.map(sl => `B#${sl["board"]}+ (${sl["pct"]}%): Rs.${sl["poolRs"].toFixed(2)} (${sl["count"]} IDs)`),
+          "---",
+          ...lastRoyPayouts.slice(0, 30).map(p => `${p["id"]} [${p["pools"]}] -> Net Rs.${p["netPayable"].toFixed(2)}`)
         ].join("\n");
 
         await addDoc(collection(fdb, "closings"), {
-          closingNo, type: "MONTHLY_ROYALTY_18", target: "TR100", count: ids.length,
-          gross: poolData.royaltyRs, adminCharge: Number((wf.adminCharge * ids.length).toFixed(2)),
-          tds: Number((wf.tds * ids.length).toFixed(2)), net: Number((wf.netPayable * ids.length).toFixed(2)),
+          closingNo, type: "MONTHLY_ROYALTY_18_CUMULATIVE", target: "TR100", count: lastRoyPayouts.length,
+          gross: Number(sumGross.toFixed(2)), adminCharge: Number(sumAdmin.toFixed(2)),
+          tds: Number(sumTds.toFixed(2)), net: Number(sumNet.toFixed(2)),
           reportText, createdAtMs: Date["now"](), createdAt: serverTimestamp()
         });
-        setMsg("royMsg", `Royalty ${closingNo} distributed! Net ₹${wf.netPayable}/ID.`, "ok");
+        setMsg("royMsg", `Cumulative Royalty ${closingNo} done! Net ₹${sumNet.toFixed(2)} credited.`, "ok");
         openShareBox(`18% Royalty Closing — ${closingNo}`, reportText);
         loadPoolSummary();
-      } catch (e) { setMsg("royMsg", e.message, "err"); }
+      } catch (e) { setMsg("royMsg", e["message"], "err"); }
     });
 
+    // ===== 3. CLOSINGS HISTORY =====
     async function loadHistory() {
       const tb = document.getElementById("histTbody");
       try {
@@ -466,21 +547,25 @@
           rows.push(r);
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td style="font-family:monospace;font-weight:700;">${r.closingNo}</td>
-            <td>${r.type}</td><td>${r.target}</td><td>${r.count}</td>
-            <td>₹${Number(r.gross || 0).toFixed(2)}</td>
-            <td>₹${Number(r.adminCharge || 0).toFixed(2)}</td>
-            <td><b>₹${Number(r.net || 0).toFixed(2)}</b></td>
-            <td><button class="inline sec" data-csh="${r["id"]}">Share</button></td>`;
+            <td style="font-family:monospace;font-weight:700;">${r["closingNo"]}</td>
+            <td>${r["type"]}</td><td>${r["target"]}</td><td>${r["count"]}</td>
+            <td>₹${Number(r["gross"] || 0).toFixed(2)}</td>
+            <td>₹${Number(r["adminCharge"] || 0).toFixed(2)}</td>
+            <td><b>₹${Number(r["net"] || 0).toFixed(2)}</b></td>
+            <td class="no-print"><button class="inline sec" data-csh="${r["id"]}">Share</button></td>`;
           tb.appendChild(tr);
         });
         tb.querySelectorAll("[data-csh]").forEach(b => b.addEventListener("click", () => {
           const r = rows.find(x => x["id"] === b.getAttribute("data-csh"));
-          if (r) openShareBox(`Closing Report — ${r.closingNo}`, r.reportText || "");
+          if (r) openShareBox(`Closing Report — ${r["closingNo"]}`, r["reportText"] || "");
         }));
-      } catch (e) { tb.innerHTML = `<tr><td colspan="8">${e.message}</td></tr>`; }
+      } catch (e) { tb.innerHTML = `<tr><td colspan="8">${e["message"]}</td></tr>`; }
     }
     document.getElementById("btnLoadHist").addEventListener("click", loadHistory);
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) loadHistory();
+    });
   </script>
 </body>
 </html>
