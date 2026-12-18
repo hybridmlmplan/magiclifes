@@ -26,6 +26,7 @@
     .upper { text-transform:uppercase; }
     button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:10px; }
     button.sec { background:var(--accent); }
+    button.ok { background:var(--ok); }
     button.warn { background:var(--warn); }
     button.danger { background:var(--danger); }
     button.wa { background:#16a34a; }
@@ -34,6 +35,9 @@
     .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); word-break:break-word; }
     .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
     .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+    .paybox { background:#f0fdf4; border:1px solid #86efac; border-radius:12px; padding:10px; margin-bottom:10px; font-size:12px; }
+    .upi-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #bbf7d0; border-radius:9px; padding:7px 9px; margin:6px 0; }
+    .upi-code { flex:1; min-width:150px; font-family:monospace; font-size:14px; font-weight:700; color:#0f172a; word-break:break-all; }
     .preview { background:#f0fdfa; border:1px solid #99f6e4; border-radius:10px; padding:10px; margin-top:10px; font-size:12px; }
     .tbl-wrap { overflow-x:auto; }
     table { width:100%; border-collapse:collapse; font-size:12px; min-width:540px; }
@@ -52,10 +56,11 @@
   <header>
     <div>
       <h1>Magiclifes — Franchise Holder Panel</h1>
-      <div style="font-size:11px;opacity:.9;">Multi-Category Cart • Billing & Admin Orders • WhatsApp Report</div>
+      <div style="font-size:11px;opacity:.9;">Multi-Category Cart • Billing &amp; Admin Orders • UPI / QR • WhatsApp Report</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
+      <a href="./boards.html">11 Boards</a>
       <a href="./admin.html">Finance Admin</a>
       <a href="./member.html">Member Panel</a>
     </div>
@@ -127,7 +132,7 @@
           </table>
         </div>
         <div id="bCartTotal" class="preview" style="background:#f8fafc;border-color:#cbd5e1;">Cart Total: ₹0.00 • 0 PV</div>
-        <button class="sec" id="btnCreateBill">Generate Combined Bill & Credit PV</button>
+        <button class="sec" id="btnCreateBill">Generate Combined Bill &amp; Credit PV</button>
         <div id="bMsg" class="msg">CP/SMPL: 4% buyer ke khud ke wallet mein • TR100: 4% Sponsor ko • 18% Royalty TR100 Royalty achievers pool mein.</div>
       </div>
 
@@ -147,9 +152,10 @@
         </div>
       </div>
 
-      <!-- ORDER PRODUCTS FROM ADMIN (MULTI-CATEGORY CART) -->
+      <!-- ORDER PRODUCTS FROM ADMIN (MULTI-CATEGORY CART + ADMIN PAYMENT DETAILS) -->
       <div class="card no-print">
         <h2>Order Products from Admin — Multi-Product Cart</h2>
+        <div id="adminPayMountFr"></div>
         <div class="grid2">
           <div>
             <label>Filter Category</label>
@@ -162,6 +168,10 @@
           <div>
             <label>Order Quantity</label>
             <input id="oQty" type="number" min="1" value="10" />
+          </div>
+          <div>
+            <label>Payment UTR / Reference (Optional)</label>
+            <input id="oUtr" class="upper" placeholder="UPI / Bank UTR No." />
           </div>
           <div style="display:flex;align-items:end;">
             <button id="btnAddOrderCart" style="margin-top:0;">+ Add to Order Cart</button>
@@ -189,7 +199,7 @@
       <div class="card no-print">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <h2 style="margin:0;">My Available Stock</h2>
-          <button class="inline sec" id="btnRefreshFr">Refresh Stock & Bills</button>
+          <button class="inline sec" id="btnRefreshFr">Refresh Stock &amp; Bills</button>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -220,7 +230,21 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const fdb = getFirestore(app);
-    const PAGE = PORTAL_CONFIG.pageSize || 25;
+    const PAGE = PORTAL_CONFIG["pageSize"] || 25;
+
+    const DEFAULT_PAY = {
+      upiId: "9165131659-2@ybl",
+      accountHolder: "Mrs. Chunu Nanda",
+      bankName: "State Bank of India (SBI)",
+      accountNo: "44871128794",
+      ifsc: "SBIN0005762",
+      branch: "ROURKELA SECTOR 14, SUNDERGARH (Code: 5762)",
+      accountType: "SAVINGS BANK ACCOUNT",
+      note: "Stock order payment ke baad UTR / Reference number enter karke order submit karein.",
+      qrDataUrl: ""
+    };
+
+    let adminPayCache = Object.assign({}, DEFAULT_PAY);
     let activeFr = null;
     let productMap = {};
     let stockMap = {};
@@ -238,6 +262,51 @@
       const gst = Number((i - base).toFixed(2));
       return { incl: Number(i.toFixed(2)), base, gst };
     };
+
+    function renderAdminPayBox() {
+      const m = document.getElementById("adminPayMountFr");
+      if (!m) return;
+      const p = adminPayCache;
+      const qrHtml = p["qrDataUrl"]
+        ? `<div style="margin-top:8px;text-align:center;"><img src="${p["qrDataUrl"]}" alt="Payment QR" style="max-width:150px;border-radius:8px;border:1px solid #bbf7d0;" /></div>`
+        : "";
+      m.innerHTML = `
+        <div class="paybox">
+          <div style="font-weight:700;color:#166534;margin-bottom:4px;">Admin Stock Payment Account &amp; UPI (Copy / Pay &amp; Enter UTR)</div>
+          <div class="upi-row">
+            <span class="upi-code">${p["upiId"]}</span>
+            <button type="button" class="inline ok" data-copytxt="${p["upiId"]}">Copy UPI</button>
+          </div>
+          <div style="line-height:1.6;">
+            <b>Name:</b> ${p["accountHolder"]}<br />
+            <b>Bank:</b> ${p["bankName"]} (${p["accountType"] || "SAVINGS"})<br />
+            <b>A/C No.:</b> <span style="font-family:monospace;font-weight:700;">${p["accountNo"]}</span>
+            <button type="button" class="inline sec" data-copytxt="${p["accountNo"]}">Copy A/C</button><br />
+            <b>IFSC:</b> <span style="font-family:monospace;font-weight:700;">${p["ifsc"]}</span>
+            <button type="button" class="inline sec" data-copytxt="${p["ifsc"]}">Copy IFSC</button><br />
+            <b>Branch:</b> ${p["branch"] || "-"}<br />
+            <span style="color:#166534;">${p["note"] || ""}</span>
+          </div>
+          ${qrHtml}
+        </div>
+      `;
+      m.querySelectorAll("[data-copytxt]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const v = btn.getAttribute("data-copytxt");
+          try { await navigator.clipboard.writeText(v); btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = v.includes("@") ? "Copy UPI" : "Copy"; }, 1200); }
+          catch (_) { prompt("Copy:", v); }
+        });
+      });
+    }
+    async function loadAdminPayment() {
+      try {
+        const snap = await getDoc(doc(fdb, "settings", "portal"));
+        if (snap.exists() && snap["data"]()["paymentDetails"]) {
+          adminPayCache = Object.assign({}, DEFAULT_PAY, snap["data"]()["paymentDetails"]);
+        }
+      } catch (_) {}
+      renderAdminPayBox();
+    }
 
     function openShareBox(text, mobile = "") {
       lastShareMobile = String(mobile || "").replace(/[^0-9]/g, "");
@@ -280,6 +349,7 @@
         document.getElementById("frDash").classList.remove("hidden");
         document.getElementById("frTitle").textContent = `${activeFr["name"]} (${activeFr.code})`;
         document.getElementById("frSub").textContent = `City: ${activeFr.city || "-"} • GSTIN: ${activeFr.gstin} • Mobile: ${activeFr["mobile"]}`;
+        loadAdminPayment();
         loadFranchiseData();
       } catch (e) { setMsg("fLoginMsg", e.message, "err"); }
     });
@@ -535,9 +605,10 @@
         document.getElementById("btnAddOrderCart").click();
         if (orderCart.length === 0) return;
       }
+      const utr = document.getElementById("oUtr").value.trim().toUpperCase();
       const orderNo = `ORD-${activeFr.code}-${String(Date["now"]()).slice(-5)}`;
       let sumBase = 0, sumGst = 0, sumTot = 0;
-      const waLines = ["*MAGICLIFES — FRANCHISE STOCK ORDER*", `Order No: ${orderNo}`, `Franchise: ${activeFr["name"]} (${activeFr.code})`, "---"];
+      const waLines = ["*MAGICLIFES — FRANCHISE STOCK ORDER*", `Order No: ${orderNo}`, `Franchise: ${activeFr["name"]} (${activeFr.code})`, utr ? `Payment UTR: ${utr}` : "Payment UTR: Pending", "---"];
       const htmlRows = [];
       try {
         for (const it of orderCart) {
@@ -548,16 +619,17 @@
             productId: it.productId, productName: it.productName, category: it.category, hsn: it.hsn,
             qty: it.qty, unitFranchiseInclPrice: it.unitFranchiseInclPrice,
             taxableValue: it.taxableValue, gstRatePct: it.gstRatePct, gstAmount: it.gstAmount,
-            totalAmount: it.totalAmount, status: "PENDING", createdAt: serverTimestamp()
+            totalAmount: it.totalAmount, paymentUtr: utr, status: "PENDING", createdAt: serverTimestamp()
           });
           waLines.push(`${it.productName} (${it.productId}) x ${it.qty} = Rs.${it.totalAmount.toFixed(2)}`);
           htmlRows.push(`<tr><td>${it.productName}</td><td>${it.qty}</td><td>₹${it.taxableValue.toFixed(2)}</td><td>₹${it.gstAmount.toFixed(2)}</td><td><b>₹${it.totalAmount.toFixed(2)}</b></td></tr>`);
         }
         waLines.push("---", `Base: Rs.${sumBase.toFixed(2)} + GST: Rs.${sumGst.toFixed(2)}`, `*Grand Total (Tax Incl): Rs.${sumTot.toFixed(2)}*`, "Status: PENDING ADMIN APPROVAL");
         document.getElementById("invoiceCard").classList.remove("hidden");
-        document.getElementById("invoiceBody").innerHTML = `<b>COMBINED STOCK ORDER: ${orderNo}</b><br>Franchise: ${activeFr["name"]} (${activeFr.code})<table style="min-width:100%;margin-top:6px;"><thead><tr><th>Product</th><th>Qty</th><th>Base ₹</th><th>GST ₹</th><th>Total ₹</th></tr></thead><tbody>${htmlRows.join("")}</tbody></table><div style="margin-top:6px;"><b>Grand Total (Tax Incl): ₹${sumTot.toFixed(2)}</b> (Base ₹${sumBase.toFixed(2)} + GST ₹${sumGst.toFixed(2)})</div>`;
+        document.getElementById("invoiceBody").innerHTML = `<b>COMBINED STOCK ORDER: ${orderNo}</b><br>Franchise: ${activeFr["name"]} (${activeFr.code})${utr ? ` • UTR: <b>${utr}</b>` : ""}<table style="min-width:100%;margin-top:6px;"><thead><tr><th>Product</th><th>Qty</th><th>Base ₹</th><th>GST ₹</th><th>Total ₹</th></tr></thead><tbody>${htmlRows.join("")}</tbody></table><div style="margin-top:6px;"><b>Grand Total (Tax Incl): ₹${sumTot.toFixed(2)}</b> (Base ₹${sumBase.toFixed(2)} + GST ₹${sumGst.toFixed(2)})</div>`;
         openShareBox(waLines.join("\n"), "");
         orderCart = [];
+        document.getElementById("oUtr").value = "";
         renderOrderCart();
         setMsg("oMsg", `Combined Order ${orderNo} Admin ko bhej diya gaya (₹${sumTot.toFixed(2)}).`, "ok");
         loadOrderCatalogAndList();
