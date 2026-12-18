@@ -20,20 +20,27 @@
     .card h2 { margin:0 0 10px; font-size:16px; color:var(--primary); }
     .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
     label { display:block; font-size:11px; font-weight:600; color:var(--muted); margin:6px 0 3px; }
-    input,select,button { width:100%; padding:9px 11px; border-radius:9px; font-size:13px; }
-    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    input,select,textarea,button { width:100%; padding:9px 11px; border-radius:9px; font-size:13px; }
+    input,select,textarea { border:1px solid var(--border); background:#fff; color:var(--text); font-family:inherit; }
     .upper { text-transform:uppercase; }
     button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:10px; }
     button.sec { background:var(--accent); }
+    button.ok { background:var(--ok); }
     button.warn { background:var(--warn); }
     button.danger { background:var(--danger); }
     button.wa { background:#16a34a; }
-    button.inline { width:auto; margin:2px 2px 2px 0; padding:5px 9px; font-size:11px; border-radius:7px; }
+    button.inline, a.inline-btn { width:auto; display:inline-block; margin:2px 2px 2px 0; padding:5px 9px; font-size:11px; border-radius:7px; text-decoration:none; color:#fff; font-weight:600; }
+    a.call-btn { background:#0284c7; }
+    a.wa-btn { background:#16a34a; }
+    a.map-btn { background:#475569; }
     textarea.share-txt { width:100%; min-height:115px; padding:9px; border:1px solid var(--border); border-radius:9px; font-size:12px; font-family:monospace; background:#f8fafc; color:var(--text); margin-top:8px; }
     .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); word-break:break-word; }
     .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
     .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
     .preview { background:#f0fdfa; border:1px solid #99f6e4; border-radius:10px; padding:10px; margin-top:10px; font-size:12px; }
+    .area-chip { display:inline-block; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:999px; padding:4px 10px; font-size:11px; font-weight:700; margin:3px 4px 3px 0; }
+    .pilot-box { border:1px solid var(--border); background:#f8fafc; border-radius:10px; padding:10px; margin-bottom:8px; font-size:12px; }
+    .alert-banner { background:#fef3c7; border:2px solid #f59e0b; color:#92400e; border-radius:12px; padding:10px 12px; margin-bottom:10px; font-size:13px; font-weight:700; }
     .tbl-wrap { overflow-x:auto; }
     table { width:100%; border-collapse:collapse; font-size:12px; min-width:540px; }
     th,td { border-bottom:1px solid var(--border); padding:6px 5px; text-align:left; vertical-align:middle; }
@@ -42,6 +49,7 @@
     .b-req { background:#fef3c7; color:#b45309; }
     .b-asg { background:#dbeafe; color:#1d4ed8; }
     .b-ok { background:#dcfce7; color:#15803d; }
+    .b-off { background:#e2e8f0; color:#475569; }
     .hidden { display:none; }
     @media print { header, .no-print, .tabs { display:none !important; } body { background:#fff; } }
   </style>
@@ -49,8 +57,8 @@
 <body>
   <header>
     <div>
-      <h1>Magiclifes — Ride & Transport Panel</h1>
-      <div style="font-size:11px;opacity:.9;">2W & 4W Booking • +5% GST • −10% Admin Charge • −1% PV Reserve • WhatsApp Receipt</div>
+      <h1>Magiclifes — Ride &amp; Transport Panel</h1>
+      <div style="font-size:11px;opacity:.9;">GPS Nearest Pilots • Direct Call • Active Areas • Live Alert • Complaints • SAC 9964</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
@@ -60,11 +68,15 @@
   </header>
 
   <main class="container">
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="book">Book a Ride</button>
+    <div class="tabs no-print">
+      <button class="tab-btn active" data-tab="book">Book &amp; Near Pilots</button>
       <button class="tab-btn" data-tab="pilot-reg">Pilot Registration</button>
-      <button class="tab-btn" data-tab="pilot-trips">Pilot Trips & OTP</button>
+      <button class="tab-btn" data-tab="pilot-trips">Pilot Trips &amp; GPS</button>
+      <button class="tab-btn" data-tab="complaint">Pilot Complaint</button>
     </div>
+
+    <!-- REAL-TIME ALERT BANNER (FOR ONLINE PILOT) -->
+    <div id="liveAlertBanner" class="alert-banner hidden"></div>
 
     <!-- DIGITAL SHARE BOX -->
     <div id="shareCard" class="card hidden">
@@ -79,8 +91,28 @@
       <div id="shareMsg" class="msg hidden"></div>
     </div>
 
-    <!-- TAB 1: BOOK A RIDE -->
+    <!-- TAB 1: BOOK A RIDE + ACTIVE AREAS + NEAREST PILOTS -->
     <section id="tab-book" class="tab-pane">
+      <!-- ACTIVE SERVICE AREAS -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h2 style="margin:0;">Active Pilot Service Areas (Kahan-Kahan Chalu Hai)</h2>
+          <button class="inline sec" id="btnRefreshPilots">Refresh List</button>
+        </div>
+        <div id="activeAreasList" style="margin-top:8px;font-size:12px;color:var(--muted);">Loading active areas...</div>
+      </div>
+
+      <!-- NEAREST PILOTS LIST WITH DIRECT CALL -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Nearest Active Pilots (Call &amp; Confirm)</h2>
+          <button class="inline ok" id="btnUsePassengerGps">Use My GPS Location</button>
+        </div>
+        <div id="passGpsMsg" class="msg">Apna GPS on karke paas ke pilots distance (km) ke hisaab se dekhein aur seedha call karein.</div>
+        <div id="nearPilotsList" style="margin-top:8px;">Loading pilots...</div>
+      </div>
+
+      <!-- BOOK RIDE FORM -->
       <div class="card">
         <h2>Book 2-Wheeler / 4-Wheeler Ride (SAC 9964)</h2>
         <div class="grid2">
@@ -106,8 +138,8 @@
           <div><label>Drop Location *</label><input id="rDrop" placeholder="e.g. Railway Station" /></div>
         </div>
         <div id="rPreview" class="preview">Distance dalein — live fare breakdown dikhega.</div>
-        <button class="sec" id="btnBookRide">Confirm Ride Booking (Fixed OTP)</button>
-        <div id="rMsg" class="msg">Customer Bill = Base Fare + 5% GST. Pilot Net = Base − 10% Admin Charge − 1% PV Reserve.</div>
+        <button class="sec" id="btnBookRide">Confirm Ride Booking (Generate OTP)</button>
+        <div id="rMsg" class="msg">Ride book hone ke baad paas ke active pilots ke phone numbers upar list mein dikhenge — call karke confirm kar sakte hain.</div>
       </div>
 
       <div class="card">
@@ -117,7 +149,7 @@
         </div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Ride No</th><th>Vehicle</th><th>Route</th><th>Bill ₹</th><th>OTP</th><th>Status</th><th>Share</th></tr></thead>
+            <thead><tr><th>Ride No</th><th>Vehicle</th><th>Route</th><th>Bill ₹</th><th>OTP</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody id="ridesTbody"><tr><td colspan="7">Loading...</td></tr></tbody>
           </table>
         </div>
@@ -131,6 +163,8 @@
         <div class="grid2">
           <div><label>Pilot Full Name *</label><input id="pName" placeholder="Full Name" /></div>
           <div><label>Mobile (10 digits) *</label><input id="pMobile" maxlength="10" placeholder="10-digit mobile" /></div>
+          <div><label>City *</label><input id="pCity" class="upper" placeholder="e.g. ROURKELA" /></div>
+          <div><label>Area / Locality *</label><input id="pArea" class="upper" placeholder="e.g. SECTOR 14" /></div>
           <div>
             <label>Vehicle Type</label>
             <select id="pVehicleType">
@@ -148,7 +182,7 @@
       </div>
     </section>
 
-    <!-- TAB 3: PILOT TRIPS & OTP -->
+    <!-- TAB 3: PILOT TRIPS, ONLINE GPS & REAL-TIME ALERT -->
     <section id="tab-pilot-trips" class="tab-pane hidden">
       <div class="card">
         <h2>Pilot Login (Approved Drivers)</h2>
@@ -156,39 +190,116 @@
           <div><label>Registered Pilot Mobile (10 digits)</label><input id="ptMobile" maxlength="10" placeholder="10-digit mobile" /></div>
           <div style="display:flex;align-items:end;"><button id="btnPilotLogin" style="margin-top:0;">Open Pilot Trips</button></div>
         </div>
-        <div id="ptMsg" class="msg">Approved Pilot mobile number dalein.</div>
+        <div id="ptMsg" class="msg">Approved Pilot mobile number dalein (Suspended pilot login nahi kar payega).</div>
       </div>
 
       <div id="ptPanel" class="card hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-          <h2 id="ptTitle" style="margin:0;">Available & Active Trips</h2>
-          <button class="inline sec" id="btnRefreshTrips">Refresh Trips</button>
+          <h2 id="ptTitle" style="margin:0;">Available &amp; Active Trips</h2>
+          <div>
+            <button class="inline ok" id="btnPilotOnline">Go ONLINE</button>
+            <button class="inline warn" id="btnPilotOffline">Go OFFLINE</button>
+            <button class="inline sec" id="btnRefreshTrips">Refresh Trips</button>
+          </div>
         </div>
+        <div class="grid2" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:9px;margin-bottom:10px;">
+          <div><label style="margin-top:0;">My Current City</label><input id="ptCity" class="upper" placeholder="e.g. ROURKELA" /></div>
+          <div><label style="margin-top:0;">My Current Area</label><input id="ptArea" class="upper" placeholder="e.g. SECTOR 14" /></div>
+          <div style="display:flex;align-items:end;"><button class="ok" id="btnUpdatePilotGps" style="margin-top:0;">Update My GPS Location</button></div>
+        </div>
+        <div id="ptGpsMsg" class="msg" style="margin-bottom:10px;">Live ride alert ON hai — nayi ride aate hi beep sound aur popup aayega (tab khula rakhein).</div>
+
+        <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px;">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+            <b>Advance Fee Wallet (10% Admin + 1% PV + 5% GST):</b>
+            <span id="ptAdvBal" style="font-size:15px;font-weight:800;color:#15803d;">₹0.00</span>
+          </div>
+          <div style="font-size:11px;color:#166534;margin-bottom:6px;">
+            Har ride complete hone par <b>10% Admin + 1% PV + 5% GST</b> auto katega. Balance <b>₹0 ya kam</b> hone par pilot <b>AUTO LOCK</b> ho jayega. Advance recharge ke liye Admin UPI <b>9165131659-2@ybl</b> par pay karke UTR dalein.
+          </div>
+          <div class="grid2">
+            <div><label style="margin-top:0;">Recharge Amount (₹)</label><input id="prAmt" type="number" min="100" value="1000" /></div>
+            <div><label style="margin-top:0;">Payment UTR / Ref *</label><input id="prUtr" class="upper" placeholder="UPI / Bank UTR No." /></div>
+          </div>
+          <button type="button" class="ok" id="btnPilotRecharge" style="margin-top:8px;">Submit Advance Recharge (Auto Unlock on Approval)</button>
+          <div id="prMsg" class="msg hidden"></div>
+        </div>
+
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Ride No</th><th>Customer</th><th>Route & km</th><th>Pilot Net ₹</th><th>Status</th><th>Action / OTP</th></tr></thead>
+            <thead><tr><th>Ride No</th><th>Customer</th><th>Route &amp; km</th><th>Pilot Net ₹</th><th>Status</th><th>Action / OTP</th></tr></thead>
             <tbody id="ptTbody"><tr><td colspan="6">No active rides.</td></tr></tbody>
           </table>
         </div>
       </div>
     </section>
+
+    <!-- TAB 4: PASSENGER COMPLAINT AGAINST PILOT -->
+    <section id="tab-complaint" class="tab-pane hidden">
+      <div class="card">
+        <h2>Pilot Complaint Form (Seedha Admin ko Jayega)</h2>
+        <div class="grid2">
+          <div><label>Ride No (optional)</label><input id="cRideNo" class="upper" placeholder="e.g. RD-123456" /></div>
+          <div><label>Pilot Mobile (10 digits) *</label><input id="cPilotMobile" maxlength="10" placeholder="Pilot ka mobile no." /></div>
+          <div><label>Pilot Name (optional)</label><input id="cPilotName" placeholder="Pilot ka naam" /></div>
+          <div><label>Your Name *</label><input id="cCustName" placeholder="Aapka naam" /></div>
+          <div><label>Your Mobile (10 digits) *</label><input id="cCustMobile" maxlength="10" placeholder="Aapka mobile no." /></div>
+        </div>
+        <label>Complaint Details *</label>
+        <textarea id="cReason" rows="3" placeholder="Pilot ke baare mein apni complain detail mein likhein..."></textarea>
+        <button class="danger" id="btnSubmitComplaint">Submit Complaint to Admin</button>
+        <div id="cMsg" class="msg">Admin aapki complain dekhega aur zaroorat padne par pilot ko Active List se hata dega.</div>
+      </div>
+    </section>
   </main>
 
   <script type="module">
-    import { app, PORTAL_CONFIG, calculateRideFare } from "./config.js";
+    import { app, auth, onAuthStateChanged, PORTAL_CONFIG, calculateRideFare } from "./config.js";
     import {
       getFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc,
-      query, orderBy, limit, getDocs, increment, serverTimestamp
+      query, where, orderBy, limit, getDocs, onSnapshot, increment, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const fdb = getFirestore(app);
-    const PAGE = PORTAL_CONFIG.pageSize || 25;
+    const PAGE = PORTAL_CONFIG["pageSize"] || 25;
     let activePilot = null;
     let verifiedRideMember = null;
     let rMemberTimer = null;
     let lastShareMobile = "";
+    let passGps = null; // { lat, lng }
+    let allActivePilots = [];
+    let ridesUnsub = null;
+    let knownRequestedIds = new Set();
 
     const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+
+    // Haversine Distance (km)
+    function distKm(lat1, lon1, lat2, lon2) {
+      if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
+      const toRad = (d) => d * Math.PI / 180;
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // Beep sound for real-time pilot alert (no external file needed)
+    function playRideBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.value = 0.2;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 350);
+      } catch (_) {}
+      try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (_) {}
+    }
 
     function openShareBox(title, text, mobile = "") {
       lastShareMobile = String(mobile || "").replace(/[^0-9]/g, "");
@@ -197,6 +308,7 @@
       document.getElementById("shareText").value = text;
       document.getElementById("shareMsg").classList.add("hidden");
       document.getElementById("shareCard").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
     document.getElementById("btnCopyShare").addEventListener("click", async () => {
       const txt = document.getElementById("shareText").value;
@@ -214,6 +326,7 @@
       document.getElementById("shareCard").classList.add("hidden");
     });
 
+    // AUTO-UPPERCASE
     document.querySelectorAll("input.upper").forEach(inp => {
       inp.addEventListener("input", () => {
         const s = inp.selectionStart, e = inp.selectionEnd;
@@ -222,18 +335,111 @@
       });
     });
 
+    // TABS
+    function switchTab(target) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.getAttribute("data-tab") === target));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
+      document.getElementById("tab-" + target).classList.remove("hidden");
+      if (target === "book") { loadRides(); loadActivePilots(); }
+      if (target === "pilot-trips" && activePilot) loadPilotTrips();
+    }
     document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
-        const target = btn.getAttribute("data-tab");
-        document.getElementById("tab-" + target).classList.remove("hidden");
-        if (target === "book") loadRides();
-        if (target === "pilot-trips" && activePilot) loadPilotTrips();
-      });
+      btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
     });
 
+    // LOAD ACTIVE PILOTS + ACTIVE SERVICE AREAS
+    function renderActiveAreasAndPilots() {
+      const areaBox = document.getElementById("activeAreasList");
+      const listBox = document.getElementById("nearPilotsList");
+      const online = allActivePilots.filter(p => p["status"] === "APPROVED" && p["onlineStatus"] !== "OFFLINE" && !p["locked"] && Number(p["advanceWallet"] || 0) > 0);
+
+      if (online.length === 0) {
+        areaBox.textContent = "Abhi koi active pilot online nahi hai.";
+        listBox.innerHTML = '<div class="msg">Abhi koi active pilot list mein nahi hai.</div>';
+        return;
+      }
+
+      // Group by City - Area
+      const counts = {};
+      online.forEach(p => {
+        const key = `${(p["city"] || "UNSPECIFIED").toUpperCase()} — ${(p["area"] || "MAIN").toUpperCase()}`;
+        counts[key] = (counts[key] || 0) + 1;
+      });
+      areaBox.innerHTML = Object.keys(counts).sort().map(k => `<span class="area-chip">${k} (${counts[k]})</span>`).join("");
+
+      // Sort by distance if passenger GPS exists
+      const enriched = online.map(p => {
+        const d = (passGps && p["lat"] != null && p["lng"] != null) ? distKm(passGps["lat"], passGps["lng"], Number(p["lat"]), Number(p["lng"])) : null;
+        return { p, d };
+      });
+      enriched.sort((a, b) => {
+        if (a.d != null && b.d != null) return a.d - b.d;
+        if (a.d != null) return -1;
+        if (b.d != null) return 1;
+        return 0;
+      });
+
+      listBox.innerHTML = enriched.map(({ p, d }) => {
+        const mob = String(p["mobile"] || "");
+        const distTxt = d != null ? `<span class="badge b-ok">${d.toFixed(1)} km door</span>` : `<span class="badge b-off">GPS distance N/A</span>`;
+        const mapLink = (p["lat"] != null && p["lng"] != null)
+          ? `<a class="inline-btn map-btn" target="_blank" href="https://maps.google.com/?q=${p["lat"]},${p["lng"]}">Map Pin</a>`
+          : "";
+        return `
+          <div class="pilot-box">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+              <div><b>${p["fullName"] || p["name"] || mob}</b> • ${p["vehicleType"] === "RIDE_4W" ? "4W Cab" : "2W Bike"} (${p["vehicleNo"] || "-"})</div>
+              <div>${distTxt}</div>
+            </div>
+            <div style="color:#475569;font-size:11px;margin:3px 0;">
+              Area: <b>${(p["area"] || "-").toUpperCase()}, ${(p["city"] || "-").toUpperCase()}</b> • Mobile: <b>${mob}</b>
+            </div>
+            <div style="margin-top:5px;">
+              <a class="inline-btn call-btn" href="tel:${mob}">Call Pilot</a>
+              <a class="inline-btn wa-btn" target="_blank" href="https://wa.me/91${mob}?text=${encodeURIComponent("Hello, Magiclifes ride confirm karni hai.")}">WhatsApp</a>
+              ${mapLink}
+              <button type="button" class="inline danger" data-cmp="${mob}" data-cmpname="${p["fullName"] || p["name"] || mob}">Complain</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listBox.querySelectorAll("[data-cmp]").forEach(b => b.addEventListener("click", () => {
+        document.getElementById("cPilotMobile").value = b.getAttribute("data-cmp");
+        document.getElementById("cPilotName").value = b.getAttribute("data-cmpname");
+        switchTab("complaint");
+      }));
+    }
+
+    async function loadActivePilots() {
+      try {
+        const snap = await getDocs(query(collection(fdb, "pilots"), where("status", "==", "APPROVED"), limit(100)));
+        allActivePilots = [];
+        snap.forEach(s => { allActivePilots.push({ mobile: s["id"], ...s["data"]() }); });
+        renderActiveAreasAndPilots();
+      } catch (e) {
+        document.getElementById("activeAreasList").textContent = "Error: " + e["message"];
+      }
+    }
+    document.getElementById("btnRefreshPilots").addEventListener("click", loadActivePilots);
+
+    // PASSENGER GPS
+    document.getElementById("btnUsePassengerGps").addEventListener("click", () => {
+      if (!navigator.geolocation) return setMsg("passGpsMsg", "Aapke browser mein GPS support nahi hai.", "err");
+      setMsg("passGpsMsg", "GPS location le rahe hain...", "");
+      navigator.geolocation.getCurrentPosition(pos => {
+        passGps = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setMsg("passGpsMsg", `GPS Ready (${passGps["lat"].toFixed(4)}, ${passGps["lng"].toFixed(4)}) — paas ke pilots upar sort ho gaye!`, "ok");
+        if (!document.getElementById("rPickup").value) {
+          document.getElementById("rPickup").value = `GPS:${passGps["lat"].toFixed(5)},${passGps["lng"].toFixed(5)}`;
+        }
+        renderActiveAreasAndPilots();
+      }, err => {
+        setMsg("passGpsMsg", "GPS error: " + err.message + " (Location permission allow karein).", "err");
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    });
+
+    // MEMBER AUTO-LOOKUP
     async function lookupRideMember() {
       const mid = document.getElementById("rMemberId").value.trim().toUpperCase();
       const nameBox = document.getElementById("rMemberName");
@@ -254,13 +460,14 @@
     document.getElementById("rMemberId").addEventListener("input", () => { clearTimeout(rMemberTimer); rMemberTimer = setTimeout(lookupRideMember, 350); });
     document.getElementById("rMemberId").addEventListener("blur", lookupRideMember);
 
+    // LIVE FARE PREVIEW
     function updateFarePreview() {
       const svc = document.getElementById("rService").value;
       const km = document.getElementById("rKm").value;
       const box = document.getElementById("rPreview");
       const res = calculateRideFare(svc, km);
-      if (res.error) { box.textContent = res.error; return; }
-      box.innerHTML = `<b>Customer Total Bill: ₹${res.customerTotalBill.toFixed(2)}</b> (Base ₹${res.baseFare} + 5% GST ₹${res.gst.toFixed(2)})<br>− 10% Admin Charge: <b>₹${res.adminCharge.toFixed(2)}</b> • − 1% PV Reserve: <b>₹${res.pvReserve.toFixed(2)}</b> (TR100 Royalty Pool)<br><b>Pilot Net Payout: ₹${res.netPartner.toFixed(2)}</b>`;
+      if (res["error"]) { box.textContent = res["error"]; return; }
+      box.innerHTML = `<b>Customer Total Bill: ₹${res["customerTotalBill"].toFixed(2)}</b> (Base ₹${res["baseFare"]} + 5% GST ₹${res["gst"].toFixed(2)})<br>− 10% Admin Charge: <b>₹${res["adminCharge"].toFixed(2)}</b> • − 1% PV Reserve: <b>₹${res["pvReserve"].toFixed(2)}</b> (TR100 Royalty Pool)<br><b>Pilot Net Payout: ₹${res["netPartner"].toFixed(2)}</b>`;
     }
     document.getElementById("rService").addEventListener("change", updateFarePreview);
     document.getElementById("rKm").addEventListener("input", updateFarePreview);
@@ -278,10 +485,11 @@
         `10% Admin Charge: Rs.${Number(r.adminCharge).toFixed(2)}`,
         `1% PV Reserve: ${Number(r.pvReserve).toFixed(2)} PV`,
         `Pilot Net Payout: Rs.${Number(r.netPartner).toFixed(2)}`,
-        r.status === "COMPLETED" ? `Pilot: ${r.pilotName || "-"}` : `Fixed Ride OTP: *${r.otp}*`
+        r.status === "COMPLETED" ? `Pilot: ${r.pilotName || "-"} (${r.pilotMobile || "-"})` : `Ride OTP: *${r.otp}*`
       ].join("\n");
     }
 
+    // BOOK RIDE
     document.getElementById("btnBookRide").addEventListener("click", async () => {
       const memberId = document.getElementById("rMemberId").value.trim().toUpperCase();
       const customerName = document.getElementById("rCustName").value.trim();
@@ -295,7 +503,7 @@
         return setMsg("rMsg", "Naam, 10-digit mobile, Pickup aur Drop zaroori hai.", "err");
       }
       const fare = calculateRideFare(serviceCode, km);
-      if (fare.error) return setMsg("rMsg", fare.error, "err");
+      if (fare["error"]) return setMsg("rMsg", fare["error"], "err");
 
       const rideNo = `RD-${String(Date["now"]()).slice(-6)}`;
       let otp = "";
@@ -311,24 +519,25 @@
       } catch (_) {
         otp = String(Math.floor(1000 + Math.random() * 9000));
       }
-
       const rec = {
-        rideNo, otp, serviceCode, serviceName: fare.service, sacCode: fare.sacCode,
-        km: fare.km, pickup, drop,
+        rideNo, otp, serviceCode, serviceName: fare["service"], sacCode: fare["sacCode"],
+        km: fare["km"], pickup, drop,
+        pickupLat: passGps ? passGps["lat"] : null,
+        pickupLng: passGps ? passGps["lng"] : null,
         memberId, customerName, customerMobile,
-        baseFare: fare.baseFare, gst: fare.gst, customerTotalBill: fare.customerTotalBill,
-        adminCharge: fare.adminCharge, pvReserve: fare.pvReserve, netPartner: fare.netPartner,
+        baseFare: fare["baseFare"], gst: fare["gst"], customerTotalBill: fare["customerTotalBill"],
+        adminCharge: fare["adminCharge"], pvReserve: fare["pvReserve"], netPartner: fare["netPartner"],
         pilotMobile: "", pilotName: "", status: "REQUESTED",
         createdAtMs: Date["now"](), createdAt: serverTimestamp()
       };
       try {
         await addDoc(collection(fdb, "rides"), rec);
-        setMsg("rMsg", `Ride ${rideNo} booked! Fixed OTP: ${otp}`, "ok");
+        setMsg("rMsg", `Ride ${rideNo} booked! OTP: ${otp}. Upar nearest pilot ko call karke confirm karein.`, "ok");
         openShareBox(`Ride Booking — ${rideNo}`, buildRideShareText(rec), customerMobile);
         document.getElementById("rPickup").value = "";
         document.getElementById("rDrop").value = "";
         loadRides();
-      } catch (e) { setMsg("rMsg", e.message, "err"); }
+      } catch (e) { setMsg("rMsg", e["message"], "err"); }
     });
 
     async function loadRides() {
@@ -343,52 +552,97 @@
           rows.push(r);
           const bCls = r.status === "COMPLETED" ? "b-ok" : (r.status === "ASSIGNED" ? "b-asg" : "b-req");
           const tr = document.createElement("tr");
+          const pilotCall = r.pilotMobile ? `<a class="inline-btn call-btn" href="tel:${r.pilotMobile}">Call</a>` : "";
+          const cmpBtn = r.pilotMobile ? `<button class="inline danger" data-rcmp="${r["id"]}">Complain</button>` : "";
           tr.innerHTML = `
             <td style="font-family:monospace;font-weight:700;">${r.rideNo}</td>
             <td>${r.serviceCode === "RIDE_2W" ? "2W" : "4W"} (${r.km} km)</td>
             <td>${r.pickup} → ${r.drop}</td>
             <td>₹${Number(r.customerTotalBill).toFixed(2)}</td>
             <td><b>${r.otp || "-"}</b></td>
-            <td><span class="badge ${bCls}">${r.status}</span></td>
-            <td><button class="inline sec" data-sh="${r["id"]}">Share</button></td>`;
+            <td><span class="badge ${bCls}">${r.status}</span>${r.pilotName ? `<br><span style="font-size:10px;">${r.pilotName}</span>` : ""}</td>
+            <td><button class="inline sec" data-sh="${r["id"]}">Share</button>${pilotCall}${cmpBtn}</td>`;
           tb.appendChild(tr);
         });
         tb.querySelectorAll("[data-sh]").forEach(b => b.addEventListener("click", () => {
           const r = rows.find(x => x["id"] === b.getAttribute("data-sh"));
           if (r) openShareBox(`Ride Receipt — ${r.rideNo}`, buildRideShareText(r), r.customerMobile || "");
         }));
-      } catch (e) { tb.innerHTML = `<tr><td colspan="7">${e.message}</td></tr>`; }
+        tb.querySelectorAll("[data-rcmp]").forEach(b => b.addEventListener("click", () => {
+          const r = rows.find(x => x["id"] === b.getAttribute("data-rcmp"));
+          if (!r) return;
+          document.getElementById("cRideNo").value = r.rideNo || "";
+          document.getElementById("cPilotMobile").value = r.pilotMobile || "";
+          document.getElementById("cPilotName").value = r.pilotName || "";
+          document.getElementById("cCustName").value = r.customerName || "";
+          document.getElementById("cCustMobile").value = r.customerMobile || "";
+          switchTab("complaint");
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="7">${e["message"]}</td></tr>`; }
     }
     document.getElementById("btnLoadRides").addEventListener("click", loadRides);
 
+    // PILOT REGISTRATION
     document.getElementById("btnRegPilot").addEventListener("click", async () => {
       const fullName = document.getElementById("pName").value.trim();
       const mobile = document.getElementById("pMobile").value.trim();
+      const city = document.getElementById("pCity").value.trim().toUpperCase();
+      const area = document.getElementById("pArea").value.trim().toUpperCase();
       const vehicleType = document.getElementById("pVehicleType").value;
       const vehicleNo = document.getElementById("pVehicleNo").value.trim().toUpperCase();
       const dlNumber = document.getElementById("pDl").value.trim().toUpperCase();
       const idNumber = document.getElementById("pIdNo").value.trim();
       const pan = document.getElementById("pPan").value.trim().toUpperCase();
 
-      if (!fullName || mobile.length !== 10 || !vehicleNo || !dlNumber || !idNumber || !pan) {
-        return setMsg("pMsg", "Saari mandatory details (Name, Mobile, RC/Vehicle, DL, Aadhaar/ID, PAN) bharein.", "err");
+      if (!fullName || mobile.length !== 10 || !city || !area || !vehicleNo || !dlNumber || !idNumber || !pan) {
+        return setMsg("pMsg", "Saari mandatory details (Name, Mobile, City, Area, RC/Vehicle, DL, Aadhaar/ID, PAN) bharein.", "err");
       }
       try {
         await setDoc(doc(fdb, "pilots", mobile), {
-          fullName, name: fullName, mobile, vehicleType, vehicleNo, dlNumber, idNumber, pan,
-          status: "PENDING", createdAt: serverTimestamp()
+          fullName, name: fullName, mobile, city, area, vehicleType, vehicleNo, dlNumber, idNumber, pan,
+          onlineStatus: "ONLINE", status: "PENDING", createdAt: serverTimestamp()
         }, { merge: true });
         setMsg("pMsg", `Application submitted! Admin approval ke baad ${mobile} se login karein.`, "ok");
         openShareBox("Pilot Registration", [
           "*MAGICLIFES — PILOT APPLICATION*",
           `Name: ${fullName} | Mobile: ${mobile}`,
+          `City / Area: ${city} — ${area}`,
           `Vehicle: ${vehicleType} (${vehicleNo})`,
           `DL: ${dlNumber} | PAN: ${pan}`,
           `Status: PENDING ADMIN APPROVAL`
         ].join("\n"), mobile);
-      } catch (e) { setMsg("pMsg", e.message, "err"); }
+      } catch (e) { setMsg("pMsg", e["message"], "err"); }
     });
 
+    // REAL-TIME PILOT RIDE ALERT (onSnapshot)
+    function startPilotLiveListener() {
+      if (ridesUnsub) { ridesUnsub(); ridesUnsub = null; }
+      knownRequestedIds = new Set();
+      let initialLoad = true;
+      ridesUnsub = onSnapshot(query(collection(fdb, "rides"), orderBy("createdAt", "desc"), limit(15)), snap => {
+        if (!activePilot) return;
+        let newAlertRide = null;
+        snap.forEach(s => {
+          const r = s["data"]();
+          if (r["status"] === "REQUESTED") {
+            if (!initialLoad && !knownRequestedIds.has(s["id"])) {
+              newAlertRide = r;
+            }
+            knownRequestedIds.add(s["id"]);
+          }
+        });
+        initialLoad = false;
+        if (newAlertRide) {
+          playRideBeep();
+          const ban = document.getElementById("liveAlertBanner");
+          ban.textContent = `NEW RIDE ALERT: ${newAlertRide["rideNo"]} • ${newAlertRide["pickup"]} → ${newAlertRide["drop"]} (${newAlertRide["km"]} km) • ₹${Number(newAlertRide["netPartner"] || 0).toFixed(2)} Net`;
+          ban.classList.remove("hidden");
+          loadPilotTrips();
+        }
+      });
+    }
+
+    // PILOT LOGIN & CONTROLS
     document.getElementById("btnPilotLogin").addEventListener("click", async () => {
       const mob = document.getElementById("ptMobile").value.trim();
       if (mob.length !== 10) return setMsg("ptMsg", "10-digit mobile number dalein.", "err");
@@ -396,13 +650,51 @@
         const snap = await getDoc(doc(fdb, "pilots", mob));
         if (!snap.exists()) return setMsg("ptMsg", "Pilot application nahi mili.", "err");
         const p = snap["data"]();
-        if (p["status"] !== "APPROVED") return setMsg("ptMsg", `Abhi status ${p["status"]} hai. Admin approval ke baad login hoga.`, "err");
-        activePilot = { mobile: mob, name: p["fullName"] || p["name"] || mob, vehicleType: p["vehicleType"] || "RIDE_2W" };
+        if (p["status"] !== "APPROVED") return setMsg("ptMsg", `Abhi status ${p["status"]} hai. Admin approval ke baad login hoga (ya suspended hain).`, "err");
+        const advBal = Number(p["advanceWallet"] || 0);
+        const isLocked = Boolean(p["locked"]) || advBal <= 0;
+        activePilot = { mobile: mob, name: p["fullName"] || p["name"] || mob, vehicleType: p["vehicleType"] || "RIDE_2W", advanceWallet: advBal, locked: isLocked };
         document.getElementById("ptPanel").classList.remove("hidden");
-        document.getElementById("ptTitle").textContent = `Pilot: ${activePilot["name"]} (${activePilot.vehicleType})`;
-        setMsg("ptMsg", "Logged in! Niche rides accept aur complete karein.", "ok");
+        document.getElementById("ptTitle").textContent = `Pilot: ${activePilot["name"]} (${activePilot["vehicleType"]})`;
+        document.getElementById("ptAdvBal").textContent = `₹${advBal.toFixed(2)}` + (isLocked ? " (LOCKED)" : "");
+        document.getElementById("ptAdvBal").style.color = isLocked ? "#dc2626" : "#15803d";
+        document.getElementById("ptCity").value = p["city"] || "";
+        document.getElementById("ptArea").value = p["area"] || "";
+        setMsg("ptMsg", isLocked ? "Advance balance ₹0 hai — Pilot LOCKED hai! Niche ₹1000 recharge submit karke unlock karein." : "Logged in! Live ride alerts ON hain.", isLocked ? "err" : "ok");
         loadPilotTrips();
-      } catch (e) { setMsg("ptMsg", e.message, "err"); }
+        startPilotLiveListener();
+      } catch (e) { setMsg("ptMsg", e["message"], "err"); }
+    });
+
+    document.getElementById("btnPilotOnline").addEventListener("click", async () => {
+      if (!activePilot) return;
+      await updateDoc(doc(fdb, "pilots", activePilot["mobile"]), { onlineStatus: "ONLINE" });
+      setMsg("ptGpsMsg", "Aap ONLINE hain — passengers ko aapka number aur GPS dikhega.", "ok");
+      loadActivePilots();
+    });
+    document.getElementById("btnPilotOffline").addEventListener("click", async () => {
+      if (!activePilot) return;
+      await updateDoc(doc(fdb, "pilots", activePilot["mobile"]), { onlineStatus: "OFFLINE" });
+      setMsg("ptGpsMsg", "Aap OFFLINE ho gaye hain — passenger list se hide ho gaye.", "");
+      loadActivePilots();
+    });
+    document.getElementById("btnUpdatePilotGps").addEventListener("click", () => {
+      if (!activePilot) return;
+      if (!navigator.geolocation) return setMsg("ptGpsMsg", "Browser mein GPS support nahi hai.", "err");
+      const city = document.getElementById("ptCity").value.trim().toUpperCase();
+      const area = document.getElementById("ptArea").value.trim().toUpperCase();
+      setMsg("ptGpsMsg", "Current GPS fetch ho raha hai...", "");
+      navigator.geolocation.getCurrentPosition(async pos => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        await updateDoc(doc(fdb, "pilots", activePilot["mobile"]), {
+          lat, lng, city, area, onlineStatus: "ONLINE", locationUpdatedAtMs: Date["now"]()
+        });
+        setMsg("ptGpsMsg", `GPS Updated (${lat.toFixed(4)}, ${lng.toFixed(4)}) • ${area}, ${city} — ONLINE!`, "ok");
+        loadActivePilots();
+      }, err => {
+        setMsg("ptGpsMsg", "GPS error: " + err.message, "err");
+      }, { enableHighAccuracy: true, timeout: 10000 });
     });
 
     async function loadPilotTrips() {
@@ -419,17 +711,19 @@
         if (rows.length === 0) { tb.innerHTML = '<tr><td colspan="6">No active rides right now.</td></tr>'; return; }
         rows.forEach(r => {
           const tr = document.createElement("tr");
-          let actionHtml = "-";
+          const navUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(r.pickup)}&destination=${encodeURIComponent(r.drop)}`;
+          const mapBtn = `<a class="inline-btn map-btn" target="_blank" href="${navUrl}">Map</a>`;
+          let actionHtml = mapBtn;
           if (r.status === "REQUESTED") {
-            actionHtml = `<button class="inline sec" data-acc="${r["id"]}">Accept Ride</button>`;
+            actionHtml = `<button class="inline sec" data-acc="${r["id"]}">Accept</button>${mapBtn}`;
           } else if (r.status === "ASSIGNED" && r.pilotMobile === activePilot["mobile"]) {
-            actionHtml = `<input id="otp-${r["id"]}" maxlength="4" placeholder="OTP" style="width:65px;display:inline;padding:4px;" /> <button class="inline" data-done="${r["id"]}">Complete</button>`;
+            actionHtml = `<input id="otp-${r["id"]}" maxlength="4" placeholder="OTP" style="width:62px;display:inline;padding:4px;" /> <button class="inline ok" data-done="${r["id"]}">Done</button>${mapBtn}`;
           } else if (r.status === "COMPLETED") {
             actionHtml = `<button class="inline sec" data-ptsh="${r["id"]}">Share</button>`;
           }
           tr.innerHTML = `
             <td style="font-family:monospace;font-weight:700;">${r.rideNo}</td>
-            <td>${r.customerName}<br><span style="font-size:10px;color:#64748b;">${r.customerMobile}</span></td>
+            <td>${r.customerName}<br><a style="font-size:10px;color:#0284c7;font-weight:700;" href="tel:${r.customerMobile}">${r.customerMobile}</a></td>
             <td>${r.pickup} → ${r.drop} (${r.km} km)</td>
             <td><b>₹${Number(r.netPartner).toFixed(2)}</b></td>
             <td>${r.status}</td>
@@ -437,10 +731,14 @@
           tb.appendChild(tr);
         });
         tb.querySelectorAll("[data-acc]").forEach(b => b.addEventListener("click", async () => {
+          if (activePilot["locked"] || Number(activePilot["advanceWallet"] || 0) <= 0) {
+            return setMsg("ptMsg", "Advance balance khatam (₹0) — Pilot LOCKED hai! Pehle recharge karein.", "err");
+          }
           await updateDoc(doc(fdb, "rides", b.getAttribute("data-acc")), {
             status: "ASSIGNED", pilotMobile: activePilot["mobile"], pilotName: activePilot["name"]
           });
-          setMsg("ptMsg", "Ride accepted! Customer se OTP lekar Complete dabayein.", "ok");
+          document.getElementById("liveAlertBanner").classList.add("hidden");
+          setMsg("ptMsg", "Ride accepted! Customer se OTP lekar Done dabayein.", "ok");
           loadPilotTrips();
         }));
         tb.querySelectorAll("[data-done]").forEach(b => b.addEventListener("click", async () => {
@@ -463,8 +761,21 @@
           if (r.memberId) {
             try { await updateDoc(doc(fdb, "members", r.memberId), { ridePv: increment(Number(r.pvReserve || 0)) }); } catch (_) {}
           }
+          const deductAmt = Number((Number(r.adminCharge || 0) + Number(r.pvReserve || 0) + Number(r.gst || 0)).toFixed(2));
+          const nextAdv = Number((Number(activePilot["advanceWallet"] || 0) - deductAmt).toFixed(2));
+          const lockNow = nextAdv <= 0;
+          await updateDoc(doc(fdb, "pilots", activePilot["mobile"]), {
+            advanceWallet: increment(-deductAmt),
+            locked: lockNow,
+            onlineStatus: lockNow ? "OFFLINE" : "ONLINE",
+            updatedAt: serverTimestamp()
+          });
+          activePilot["advanceWallet"] = nextAdv;
+          activePilot["locked"] = lockNow;
+          document.getElementById("ptAdvBal").textContent = `₹${nextAdv.toFixed(2)}` + (lockNow ? " (LOCKED)" : "");
+          document.getElementById("ptAdvBal").style.color = lockNow ? "#dc2626" : "#15803d";
           r.status = "COMPLETED";
-          setMsg("ptMsg", `Trip ${r.rideNo} COMPLETED! Net ₹${r.netPartner} logged.`, "ok");
+          setMsg("ptMsg", `Trip ${r.rideNo} COMPLETED! ₹${deductAmt.toFixed(2)} (10% Admin + 1% PV + 5% GST) Advance Wallet se kata. Balance: ₹${nextAdv.toFixed(2)}` + (lockNow ? " — PILOT AUTO-LOCKED!" : ""), lockNow ? "err" : "ok");
           openShareBox(`Completed Trip — ${r.rideNo}`, buildRideShareText(r), r.customerMobile || "");
           loadPilotTrips();
         }));
@@ -472,11 +783,55 @@
           const r = rows.find(x => x["id"] === b.getAttribute("data-ptsh"));
           if (r) openShareBox(`Trip Receipt — ${r.rideNo}`, buildRideShareText(r), r.customerMobile || "");
         }));
-      } catch (e) { tb.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`; }
+      } catch (e) { tb.innerHTML = `<tr><td colspan="6">${e["message"]}</td></tr>`; }
     }
     document.getElementById("btnRefreshTrips").addEventListener("click", loadPilotTrips);
 
-    loadRides();
+    // PILOT ADVANCE RECHARGE REQUEST
+    document.getElementById("btnPilotRecharge").addEventListener("click", async () => {
+      if (!activePilot) return;
+      const amt = Number(document.getElementById("prAmt").value) || 0;
+      const utr = document.getElementById("prUtr").value.trim().toUpperCase();
+      if (amt <= 0 || !utr) return setMsg("prMsg", "Amount aur Payment UTR zaroori hai.", "err");
+      await addDoc(collection(fdb, "pilot_recharges"), {
+        pilotMobile: activePilot["mobile"],
+        pilotName: activePilot["name"],
+        amount: amt, utr, status: "PENDING",
+        createdAtMs: Date["now"](), createdAt: serverTimestamp()
+      });
+      document.getElementById("prUtr").value = "";
+      setMsg("prMsg", `₹${amt} Advance Recharge request submit ho gayi! Admin approval ke baad wallet update aur auto-unlock ho jayega.`, "ok");
+    });
+
+    // SUBMIT COMPLAINT AGAINST PILOT
+    document.getElementById("btnSubmitComplaint").addEventListener("click", async () => {
+      const rideNo = document.getElementById("cRideNo").value.trim().toUpperCase();
+      const pilotMobile = document.getElementById("cPilotMobile").value.trim();
+      const pilotName = document.getElementById("cPilotName").value.trim();
+      const customerName = document.getElementById("cCustName").value.trim();
+      const customerMobile = document.getElementById("cCustMobile").value.trim();
+      const reason = document.getElementById("cReason").value.trim();
+      if (pilotMobile.length !== 10 || !customerName || customerMobile.length !== 10 || !reason) {
+        return setMsg("cMsg", "Pilot Mobile, Aapka Naam, Mobile aur Complaint Details zaroori hain.", "err");
+      }
+      try {
+        await addDoc(collection(fdb, "ride_complaints"), {
+          rideNo, pilotMobile, pilotName, customerName, customerMobile, reason,
+          status: "OPEN", createdAtMs: Date["now"](), createdAt: serverTimestamp()
+        });
+        document.getElementById("cReason").value = "";
+        setMsg("cMsg", "Complaint Admin ko bhej di gayi hai. Admin review karke action lega.", "ok");
+      } catch (e) { setMsg("cMsg", e["message"], "err"); }
+    });
+
+    let rideLoadedOnce = false;
+    onAuthStateChanged(auth, (user) => {
+      if (user && !rideLoadedOnce) {
+        rideLoadedOnce = true;
+        loadRides();
+        loadActivePilots();
+      }
+    });
   </script>
 </body>
 </html>
