@@ -79,6 +79,7 @@
       <button class="tab-btn" data-tab="members">Members Edit / Delete</button>
       <button class="tab-btn" data-tab="training">Training Approvals</button>
       <button class="tab-btn" data-tab="epinreqs">E-PIN Requests</button>
+      <button class="tab-btn" data-tab="ptsclose">Points Close</button>
     </div>
 
     <!-- TAB 1: E-PIN GENERATOR -->
@@ -173,7 +174,16 @@
             <div><label>Upgrade Wallet (₹)</label><input id="edUpg" type="number" step="0.01" /></div>
             <div><label>Training Points Principal</label><input id="edPts" type="number" step="0.01" /></div>
           </div>
+          <div class="grid3" style="margin-top:8px;padding:8px;border:1px dashed var(--border);border-radius:10px;background:#f8fafc;">
+            <div><label style="margin-top:0;">Adjust Points (+ / -)</label><input id="edPtsDelta" type="number" step="0.01" placeholder="e.g. 500" /></div>
+            <div><label style="margin-top:0;">Reason / Note</label><input id="edPtsNote" placeholder="e.g. Manual adjustment" /></div>
+            <div style="display:flex;align-items:flex-end;gap:4px;">
+              <button type="button" class="inline sec" id="btnAddPts">+ Add Pts</button>
+              <button type="button" class="inline danger" id="btnSubPts">- Minus Pts</button>
+            </div>
+          </div>
 
+          
           <h3 style="font-size:13px;color:var(--primary);margin:12px 0 4px;">Bank, UPI, Nominee &amp; Address</h3>
           <div class="grid3">
             <div><label>UPI ID</label><input id="edUpi" placeholder="UPI ID" /></div>
@@ -245,12 +255,33 @@
         <div id="epReqMsg" class="msg hidden"></div>
       </div>
     </section>
+
+    <!-- TAB 5: POINTS CLOSING REQUESTS -->
+    <section id="tab-ptsclose" class="tab-pane hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Member Points Closing Requests (10% Admin + TDS)</h2>
+          <button class="inline sec no-print" id="btnLoadPtsClose">Refresh</button>
+        </div>
+        <div style="max-width:220px;margin-bottom:8px;">
+          <label style="margin-top:0;">TDS % (Default 5%)</label>
+          <input id="pcAdminTds" type="number" min="0" max="30" step="0.5" value="5" />
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Member</th><th>Close Pts</th><th>Mode</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
+            <tbody id="pcReqTbody"><tr><td colspan="5">Loading...</td></tr></tbody>
+          </table>
+        </div>
+        <div id="pcAdminMsg" class="msg hidden"></div>
+      </div>
+    </section>
   </main>
 
   <script type="module">
-    import { app, auth, onAuthStateChanged, PORTAL_CONFIG } from "./config.js";
+    import { app, auth, onAuthStateChanged, PORTAL_CONFIG, calculatePayoutWaterfall } from "./config.js";
     import {
-      getFirestore, collection, doc, getDoc, setDoc, updateDoc, deleteDoc,
+      getFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
       query, orderBy, limit, getDocs, increment, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -322,6 +353,7 @@
         if (t === "members") loadMembers();
         if (t === "training") loadTraining();
         if (t === "epinreqs") loadEpinRequests();
+        if (t === "ptsclose") loadPointsCloseRequests();
       });
     });
 
@@ -680,6 +712,7 @@
     }
     document.getElementById("btnLoadTr").addEventListener("click", loadTraining);
 
+
     // Reset Member Password to 1234
     const btnResetPass = document.getElementById("btnResetPass");
     if (btnResetPass) {
@@ -770,6 +803,125 @@
     }
     document.getElementById("btnLoadEpReqs").addEventListener("click", loadEpinRequests);
 
+
+    // Quick Adjust Member Points (+ Add / - Minus)
+    async function adjustMemberPoints(sign) {
+      if (!activeEditId) return setMsg("mEditMsg", "Pehle member search/select karein.", "err");
+      const raw = Math.abs(Number(document.getElementById("edPtsDelta").value) || 0);
+      if (raw <= 0) return setMsg("mEditMsg", "0 se bada Points amount dalein.", "err");
+      const delta = sign * raw;
+      const note = document.getElementById("edPtsNote").value.trim() || (sign > 0 ? "ADMIN_ADD" : "ADMIN_DEDUCT");
+      const cur = Number(document.getElementById("edPts").value) || 0;
+      const nextVal = Number((cur + delta).toFixed(2));
+      if (nextVal < 0 && !confirm(`Points negative (${nextVal}) ho jayenge. Continue karein?`)) return;
+      try {
+        await updateDoc(doc(fdb, "members", activeEditId), {
+          trainingPointsPrincipal: increment(delta),
+          trainingPointsUpdatedAtMs: Date["now"]()
+        });
+        await addDoc(collection(fdb, "points_adjustments"), {
+          memberId: activeEditId, delta, previousPoints: cur, newPoints: nextVal, note,
+          createdAt: serverTimestamp()
+        });
+        document.getElementById("edPts").value = nextVal;
+        document.getElementById("edPtsDelta").value = "";
+        document.getElementById("edPtsNote").value = "";
+        setMsg("mEditMsg", `${activeEditId} Points updated: ${cur} → ${nextVal} (${delta > 0 ? "+" : ""}${delta}).`, "ok");
+        const lines = [
+          "*MAGICLIFES — POINTS ADJUSTMENT*",
+          `Member ID: ${activeEditId}`,
+          `Change: ${delta > 0 ? "+" : ""}${delta} Points`,
+          `Old Points: ${cur} | New Points: ${nextVal}`,
+          `Note: ${note}`
+        ];
+        openShareBox(`Points Updated — ${activeEditId}`, lines.join("\n"), document.getElementById("edMobile").value.trim());
+      } catch (e) { setMsg("mEditMsg", e["message"], "err"); }
+    }
+    document.getElementById("btnAddPts").addEventListener("click", () => adjustMemberPoints(1));
+    document.getElementById("btnSubPts").addEventListener("click", () => adjustMemberPoints(-1));
+
+
+    // Points Closing Requests (Member -> Admin Approve & Credit Cash Wallet)
+    async function loadPointsCloseRequests() {
+      const tb = document.getElementById("pcReqTbody");
+      try {
+        const snap = await getDocs(query(collection(fdb, "point_close_requests"), orderBy("createdAt", "desc"), limit(PAGE)));
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="5">No Points Closing requests yet.</td></tr>'; return; }
+        tb.innerHTML = "";
+        snap.forEach(s => {
+          const d = s["data"]();
+          const st = d["status"] || "PENDING";
+          const acts = st === "PENDING"
+            ? `<button class="inline ok" data-apppc="${s["id"]}">Approve &amp; Pay</button><button class="inline warn" data-rejpc="${s["id"]}">Reject</button>`
+            : "";
+          tb.innerHTML += `<tr>
+            <td><b>${d["memberId"] || "-"}</b><br/><span style="font-size:10px;color:var(--muted);">${d["memberName"] || ""}</span></td>
+            <td><b>${Number(d["requestedPoints"] || 0).toFixed(2)}</b></td>
+            <td>${d["mode"] || "FULL"}</td>
+            <td><span class="badge ${st === "APPROVED" ? "b-ok" : (st === "REJECTED" ? "b-used" : "b-pend")}">${st}</span></td>
+            <td class="no-print">${acts}<button class="inline danger" data-delpc="${s["id"]}">Del</button></td>
+          </tr>`;
+        });
+        tb.querySelectorAll("[data-apppc]").forEach(b => b.addEventListener("click", async () => {
+          const rid = b.getAttribute("data-apppc");
+          const rSnap = await getDoc(doc(fdb, "point_close_requests", rid));
+          if (!rSnap.exists()) return;
+          const d = rSnap["data"]();
+          const mid = d["memberId"];
+          const reqPts = Math.max(0, Number(d["requestedPoints"] || 0));
+          const tdsPct = Math.max(0, Number(document.getElementById("pcAdminTds").value) || 0);
+          const wf = calculatePayoutWaterfall(reqPts, tdsPct);
+          if (!confirm(`${mid} ke ${reqPts.toFixed(2)} Points close karke Net ₹${wf["netPayable"].toFixed(2)} Cash Wallet mein credit karein?`)) return;
+
+          const mSnap = await getDoc(doc(fdb, "members", mid));
+          const curPrin = mSnap.exists() ? Number(mSnap["data"]()["trainingPointsPrincipal"] || 0) : 0;
+          const newPrin = d["mode"] === "FULL" ? 0 : Math.max(0, Number((curPrin - reqPts).toFixed(2)));
+          await updateDoc(doc(fdb, "members", mid), {
+            trainingPointsPrincipal: newPrin,
+            trainingPointsUpdatedAtMs: Date["now"](),
+            cashWallet: increment(wf["netPayable"])
+          });
+          await updateDoc(doc(fdb, "point_close_requests", rid), {
+            status: "APPROVED",
+            gross: wf["gross"], adminCharge: wf["adminCharge"], tds: wf["tds"], netPayable: wf["netPayable"],
+            approvedAt: serverTimestamp()
+          });
+          await addDoc(collection(fdb, "tds_ledger"), {
+            memberId: mid, pan: d["pan"] || "NA", planCode: "TRAINING_POINTS",
+            sourceType: "POINTS_CLOSING_REWARD",
+            gross: wf["gross"], adminCharge: wf["adminCharge"], tds: wf["tds"], net: wf["netPayable"],
+            createdAt: serverTimestamp()
+          });
+          await setDoc(doc(fdb, "stats", "global"), {
+            totalAdminCharge: increment(wf["adminCharge"]),
+            totalTds: increment(wf["tds"]),
+            totalPayouts: increment(wf["netPayable"])
+          }, { merge: true });
+          const lines = [
+            "*MAGICLIFES — POINTS CLOSING APPROVED*",
+            `Member: ${mid} (${d["memberName"] || ""})`,
+            `Gross Points: ${wf["gross"].toFixed(2)}`,
+            `10% Admin Charge: Rs.${wf["adminCharge"].toFixed(2)}`,
+            `TDS (${tdsPct}%): Rs.${wf["tds"].toFixed(2)}`,
+            `*Net Credited to Wallet: Rs.${wf["netPayable"].toFixed(2)}*`,
+            `Remaining Principal Points: ${newPrin.toFixed(2)}`
+          ];
+          openShareBox(`Points Closed — ${mid}`, lines.join("\n"), d["mobile"] || "");
+          loadPointsCloseRequests();
+        }));
+        tb.querySelectorAll("[data-rejpc]").forEach(b => b.addEventListener("click", async () => {
+          await updateDoc(doc(fdb, "point_close_requests", b.getAttribute("data-rejpc")), { status: "REJECTED" });
+          loadPointsCloseRequests();
+        }));
+        tb.querySelectorAll("[data-delpc]").forEach(b => b.addEventListener("click", async () => {
+          if (!confirm("Delete Points Closing request?")) return;
+          await deleteDoc(doc(fdb, "point_close_requests", b.getAttribute("data-delpc")));
+          loadPointsCloseRequests();
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="5">${e["message"]}</td></tr>`; }
+    }
+    document.getElementById("btnLoadPtsClose").addEventListener("click", loadPointsCloseRequests);
+
     // Wait for Auth session so Loading... never gets stuck
     let maLoadedOnce = false;
     onAuthStateChanged(auth, (user) => {
@@ -779,8 +931,10 @@
         loadMembers();
         loadTraining();
         loadEpinRequests();
+        loadPointsCloseRequests();
       }
     });
+
   </script>
 </body>
 </html>
