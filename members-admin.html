@@ -28,7 +28,9 @@
     button.sec { background:var(--accent); }
     button.warn { background:var(--warn); }
     button.danger { background:var(--danger); }
+    button.wa { background:#16a34a; }
     button.inline { width:auto; margin:2px 2px 2px 0; padding:5px 9px; font-size:11px; border-radius:7px; }
+    textarea.share-txt { width:100%; min-height:115px; padding:9px; border:1px solid var(--border); border-radius:9px; font-size:12px; font-family:monospace; background:#f8fafc; color:var(--text); margin-top:8px; }
     .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); word-break:break-word; }
     .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
     .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
@@ -41,13 +43,14 @@
     .b-used { background:#e2e8f0; color:#475569; }
     .b-pend { background:#fef3c7; color:#b45309; }
     .hidden { display:none; }
+    @media print { header, .no-print, .tabs { display:none !important; } body { background:#fff; } }
   </style>
 </head>
 <body>
   <header>
     <div>
       <h1>Magiclifes — E-PIN & Members Admin</h1>
-      <div style="font-size:11px;opacity:.9;">Generate E-PINs • Edit/Delete Members • Placement • PV • Wallet • Training Approvals</div>
+      <div style="font-size:11px;opacity:.9;">Generate E-PINs • Edit/Delete Members • Training Approvals • WhatsApp Share</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
@@ -57,7 +60,20 @@
   </header>
 
   <main class="container">
-    <div class="tabs">
+    <!-- DIGITAL SHARE BOX -->
+    <div id="shareCard" class="card hidden">
+      <h2 id="shareTitle">Digital Report</h2>
+      <textarea id="shareText" class="share-txt" readonly></textarea>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button class="inline sec" id="btnCopyShare">Copy Report</button>
+        <button class="inline wa" id="btnWaShare">Send on WhatsApp</button>
+        <button class="inline" onclick="window.print()">Print PDF</button>
+        <button class="inline warn" id="btnCloseShare">Close</button>
+      </div>
+      <div id="shareMsg" class="msg hidden"></div>
+    </div>
+
+    <div class="tabs no-print">
       <button class="tab-btn active" data-tab="epins">E-PIN Generator</button>
       <button class="tab-btn" data-tab="members">Members Edit / Delete</button>
       <button class="tab-btn" data-tab="training">Training Approvals</button>
@@ -94,18 +110,18 @@
           </div>
         </div>
         <button id="btnGenEpin">Generate E-PIN(s)</button>
-        <div id="epMsg" class="msg">E-PIN banne ke baad copy karke Member Joining page me paste karein.</div>
+        <div id="epMsg" class="msg">E-PIN banne ke baad copy / WhatsApp se member ko bhejein.</div>
         <div id="epOutput" class="msg ok hidden" style="font-family:monospace;white-space:pre-wrap;"></div>
       </div>
 
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <h2 style="margin:0;">E-PINs List (Latest 25)</h2>
-          <button class="inline sec" id="btnLoadEpins">Refresh</button>
+          <button class="inline sec no-print" id="btnLoadEpins">Refresh</button>
         </div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>E-PIN Code</th><th>Plan</th><th>PV</th><th>Status</th><th>Used By / Note</th><th>Actions</th></tr></thead>
+            <thead><tr><th>E-PIN Code</th><th>Plan</th><th>PV</th><th>Status</th><th>Used By / Note</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="epTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
           </table>
         </div>
@@ -115,7 +131,7 @@
     <!-- TAB 2: MEMBERS EDIT / DELETE -->
     <section id="tab-members" class="tab-pane hidden">
       <div class="card">
-        <h2>Find & Edit Member (Full 10 PV Admin Control)</h2>
+        <h2>Find & Edit Member (Full Admin Control)</h2>
         <div class="grid2">
           <div>
             <label>Member Plan ID</label>
@@ -158,6 +174,7 @@
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
             <button class="sec inline" id="btnSaveMember">Save Changes</button>
+            <button class="wa inline" id="btnShareMember">WhatsApp / Copy Card</button>
             <button class="warn inline" id="btnZeroPv">Delete / Zero PV</button>
             <button class="warn inline" id="btnZeroWallet">Delete / Zero Wallet</button>
             <button class="danger inline" id="btnDeleteMember">Delete Member</button>
@@ -169,11 +186,11 @@
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <h2 style="margin:0;">Members List (Latest 25)</h2>
-          <button class="inline sec" id="btnLoadMembers">Refresh</button>
+          <button class="inline sec no-print" id="btnLoadMembers">Refresh</button>
         </div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Plan ID</th><th>Name</th><th>Mobile</th><th>PAN</th><th>L / R PV</th><th>Cash ₹</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Plan ID</th><th>Name</th><th>Mobile</th><th>PAN</th><th>L / R PV</th><th>Cash ₹</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="mTbody"><tr><td colspan="7">Loading...</td></tr></tbody>
           </table>
         </div>
@@ -185,12 +202,12 @@
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <h2 style="margin:0;">Self Development Training Fee Requests (Latest 25)</h2>
-          <button class="inline sec" id="btnLoadTr">Refresh</button>
+          <button class="inline sec no-print" id="btnLoadTr">Refresh</button>
         </div>
-        <div id="trAdminMsg" class="msg">Approve karne par member ke Points & PV add honge.</div>
+        <div id="trAdminMsg" class="msg">Approve karne par member ke Points & PV add honge aur WhatsApp receipt open hoga.</div>
         <div class="tbl-wrap" style="margin-top:8px;">
           <table>
-            <thead><tr><th>Member ID</th><th>Name</th><th>Amount ₹</th><th>UTR</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Member ID</th><th>Name</th><th>Amount ₹</th><th>UTR</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="trTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
           </table>
         </div>
@@ -206,12 +223,51 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const fdb = getFirestore(app);
-    const PAGE = PORTAL_CONFIG.pageSize || 25;
+    const PAGE = PORTAL_CONFIG["pageSize"] || 25;
     let activeEditId = null;
 
-    const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+    const setMsg = (id, text, type = "") => {
+      const el = document.getElementById(id);
+      el.className = "msg " + type;
+      el.textContent = text;
+    };
     const planPrefix = (code) => code === "CP10" ? "CP" : (code === "TR100" ? "TR" : "SMPL");
-    const planPv = (code) => PORTAL_CONFIG.plans[code]?.entryPv || 0;
+    const planPv = (code) => {
+      const p = PORTAL_CONFIG["plans"] || {};
+      return p[code] ? p[code]["entryPv"] : 0;
+    };
+
+    // Share Box (Copy + WhatsApp)
+    let currentShareText = "";
+    let currentSharePhone = "";
+    function openShareBox(title, text, phone = "") {
+      currentShareText = text;
+      currentSharePhone = String(phone || "").replace(/\D/g, "");
+      document.getElementById("shareTitle").textContent = title;
+      document.getElementById("shareText").value = text;
+      document.getElementById("shareCard").classList.remove("hidden");
+      document.getElementById("shareMsg").classList.add("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    document.getElementById("btnCloseShare").addEventListener("click", () => {
+      document.getElementById("shareCard").classList.add("hidden");
+    });
+    document.getElementById("btnCopyShare").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(currentShareText);
+        setMsg("shareMsg", "Report copy ho gaya! WhatsApp par paste karein.", "ok");
+      } catch (_) {
+        const ta = document.getElementById("shareText");
+        ta.select();
+        document.execCommand("copy");
+        setMsg("shareMsg", "Report copy ho gaya!", "ok");
+      }
+    });
+    document.getElementById("btnWaShare").addEventListener("click", () => {
+      const target = currentSharePhone.length === 10 ? "91" + currentSharePhone : currentSharePhone;
+      const base = target ? `https://wa.me/${target}?text=` : "https://wa.me/?text=";
+      window.open(base + encodeURIComponent(currentShareText), "_blank");
+    });
 
     // AUTO-UPPERCASE FOR ALL .upper INPUTS
     document.querySelectorAll("input.upper").forEach(inp => {
@@ -228,14 +284,15 @@
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
-        document.getElementById("tab-" + btn.dataset.tab).classList.remove("hidden");
-        if (btn.dataset.tab === "epins") loadEpins();
-        if (btn.dataset.tab === "members") loadMembers();
-        if (btn.dataset.tab === "training") loadTraining();
+        const t = btn.getAttribute("data-tab");
+        document.getElementById("tab-" + t).classList.remove("hidden");
+        if (t === "epins") loadEpins();
+        if (t === "members") loadMembers();
+        if (t === "training") loadTraining();
       });
     });
 
-    // Random code helper (no confusing O/0/I/1)
+    // Random code helper
     function randomCode(len = 6) {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       let out = "";
@@ -243,7 +300,7 @@
       return out;
     }
 
-    // AUTO-LOOKUP MEMBER NAME WHEN TYPING MEMBER ID IN E-PIN GENERATOR
+    // AUTO-LOOKUP MEMBER NAME IN E-PIN GENERATOR
     let epLookupTimer = null;
     let verifiedEpMember = null;
     async function lookupEpMember() {
@@ -260,9 +317,9 @@
           nameBox.style.color = "#dc2626";
           return;
         }
-        const m = snap.data();
-        verifiedEpMember = { id: mid, name: m.name || "", mobile: m.mobile || "" };
-        nameBox.value = `${m.name || "NA"} (${m.planCode || ""})`;
+        const m = snap["data"]();
+        verifiedEpMember = { id: mid, name: m["name"] || "", mobile: m["mobile"] || "" };
+        nameBox.value = `${m["name"] || "NA"} (${m["planCode"] || ""})`;
         nameBox.style.color = "#15803d";
       } catch (e) {
         nameBox.value = "Error checking ID";
@@ -284,12 +341,13 @@
       const pv = planPv(planCode);
       const created = [];
 
-      if (assignId && (!verifiedEpMember || verifiedEpMember.id !== assignId)) {
+      if (assignId && (!verifiedEpMember || verifiedEpMember["id"] !== assignId)) {
         await lookupEpMember();
         if (!verifiedEpMember) return setMsg("epMsg", `Member ID ${assignId} nahi mila. Sahi ID dalein ya khali chhodein.`, "err");
       }
 
-      const assignedMemberName = verifiedEpMember ? verifiedEpMember.name : "";
+      const assignedMemberName = verifiedEpMember ? verifiedEpMember["name"] : "";
+      const assignedMobile = verifiedEpMember ? verifiedEpMember["mobile"] : "";
       const displayNote = assignId ? `${assignId} (${assignedMemberName})${note ? " • " + note : ""}` : note;
 
       try {
@@ -310,9 +368,21 @@
         const out = document.getElementById("epOutput");
         out.classList.remove("hidden");
         out.textContent = created.join("\n");
+
+        const lines = [
+          "*MAGICLIFES — E-PIN REPORT*",
+          `Plan: ${planCode} (${pv} PV)`,
+          assignId ? `Assigned To: ${assignId} (${assignedMemberName})` : `Assigned To: OPEN`,
+          `Qty: ${created.length}`,
+          "---",
+          ...created,
+          "---",
+          "Join Link: https://hybridmlmplan.github.io/magiclifes/member.html"
+        ];
+        openShareBox(`E-PINs Generated (${created.length})`, lines.join("\n"), assignedMobile);
         loadEpins();
       } catch (e) {
-        setMsg("epMsg", e.message, "err");
+        setMsg("epMsg", e["message"], "err");
       }
     });
 
@@ -323,34 +393,49 @@
         if (snap.empty) { tb.innerHTML = '<tr><td colspan="6">Koi E-PIN nahi hai. Upar se generate karein.</td></tr>'; return; }
         tb.innerHTML = "";
         snap.forEach(s => {
-          const d = s.data();
-          const id = s.id;
-          const badge = d.status === "UNUSED" ? `<span class="badge b-ok">UNUSED</span>` : `<span class="badge b-used">USED</span>`;
+          const d = s["data"]();
+          const id = s["id"];
+          const badge = d["status"] === "UNUSED" ? `<span class="badge b-ok">UNUSED</span>` : `<span class="badge b-used">USED</span>`;
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td style="font-family:monospace;font-weight:700;">${id}</td>
-            <td>${d.planCode || "-"}</td>
-            <td>${d.entryPv || 0}</td>
+            <td>${d["planCode"] || "-"}</td>
+            <td>${d["entryPv"] || 0}</td>
             <td>${badge}</td>
-            <td>${d.usedBy || d.note || "-"}</td>
-            <td>
+            <td>${d["usedBy"] || d["note"] || "-"}</td>
+            <td class="no-print">
+              <button class="inline wa" data-waepin="${id}" data-epplan="${d["planCode"] || ""}" data-eppv="${d["entryPv"] || 0}">WA</button>
               <button class="inline sec" data-copy="${id}">Copy</button>
               <button class="inline danger" data-delepin="${id}">Del</button>
             </td>`;
           tb.appendChild(tr);
         });
+        tb.querySelectorAll("[data-waepin]").forEach(b => b.addEventListener("click", () => {
+          const code = b.getAttribute("data-waepin");
+          const pl = b.getAttribute("data-epplan");
+          const pv = b.getAttribute("data-eppv");
+          const lines = [
+            "*MAGICLIFES — E-PIN KEY*",
+            `E-PIN: *${code}*`,
+            `Plan: ${pl} (${pv} PV)`,
+            "Join Link: https://hybridmlmplan.github.io/magiclifes/member.html"
+          ];
+          openShareBox(`Share E-PIN — ${code}`, lines.join("\n"));
+        }));
         tb.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
-          try { await navigator.clipboard.writeText(b.dataset.copy); setMsg("epMsg", `Copied: ${b.dataset.copy}`, "ok"); }
-          catch (_) { setMsg("epMsg", `Code: ${b.dataset.copy}`, "ok"); }
+          const code = b.getAttribute("data-copy");
+          try { await navigator.clipboard.writeText(code); setMsg("epMsg", `Copied: ${code}`, "ok"); }
+          catch (_) { setMsg("epMsg", `Code: ${code}`, "ok"); }
         }));
         tb.querySelectorAll("[data-delepin]").forEach(b => b.addEventListener("click", async () => {
-          if (!confirm(`Delete E-PIN ${b.dataset.delepin}?`)) return;
-          await deleteDoc(doc(fdb, "epins", b.dataset.delepin));
-          setMsg("epMsg", `Deleted: ${b.dataset.delepin}`, "ok");
+          const code = b.getAttribute("data-delepin");
+          if (!confirm(`Delete E-PIN ${code}?`)) return;
+          await deleteDoc(doc(fdb, "epins", code));
+          setMsg("epMsg", `Deleted: ${code}`, "ok");
           loadEpins();
         }));
       } catch (e) {
-        tb.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`;
+        tb.innerHTML = `<tr><td colspan="6">${e["message"]}</td></tr>`;
       }
     }
     document.getElementById("btnLoadEpins").addEventListener("click", loadEpins);
@@ -361,30 +446,47 @@
       if (!cleanId) return setMsg("mSearchMsg", "Plan ID dalein.", "err");
       const snap = await getDoc(doc(fdb, "members", cleanId));
       if (!snap.exists()) return setMsg("mSearchMsg", `Member ${cleanId} nahi mila.`, "err");
-      const m = snap.data();
+      const m = snap["data"]();
       activeEditId = cleanId;
       document.getElementById("mEditBox").classList.remove("hidden");
-      document.getElementById("mEditTitle").textContent = `Edit Member: ${cleanId} (${m.planCode || ""})`;
-      document.getElementById("edName").value = m.name || "";
-      document.getElementById("edMobile").value = m.mobile || "";
-      document.getElementById("edPan").value = (m.pan || "").toUpperCase();
-      document.getElementById("edSponsor").value = (m.sponsorId || "").toUpperCase();
-      document.getElementById("edParent").value = (m.parentId || "").toUpperCase();
-      document.getElementById("edSide").value = m.placement || "LEFT";
-      document.getElementById("edStatus").value = m.status || "ACTIVE";
-      document.getElementById("edLpv").value = m.leftPv || 0;
-      document.getElementById("edRpv").value = m.rightPv || 0;
-      document.getElementById("edTLpv").value = m.totalLeftPv || 0;
-      document.getElementById("edTRpv").value = m.totalRightPv || 0;
-      document.getElementById("edCash").value = m.cashWallet || 0;
-      document.getElementById("edUpg").value = m.upgradeWallet || 0;
-      document.getElementById("edPts").value = m.trainingPointsPrincipal || 0;
+      document.getElementById("mEditTitle").textContent = `Edit Member: ${cleanId} (${m["planCode"] || ""})`;
+      document.getElementById("edName").value = m["name"] || "";
+      document.getElementById("edMobile").value = m["mobile"] || "";
+      document.getElementById("edPan").value = (m["pan"] || "").toUpperCase();
+      document.getElementById("edSponsor").value = (m["sponsorId"] || "").toUpperCase();
+      document.getElementById("edParent").value = (m["parentId"] || "").toUpperCase();
+      document.getElementById("edSide").value = m["placement"] || "LEFT";
+      document.getElementById("edStatus").value = m["status"] || "ACTIVE";
+      document.getElementById("edLpv").value = m["leftPv"] || 0;
+      document.getElementById("edRpv").value = m["rightPv"] || 0;
+      document.getElementById("edTLpv").value = m["totalLeftPv"] || 0;
+      document.getElementById("edTRpv").value = m["totalRightPv"] || 0;
+      document.getElementById("edCash").value = m["cashWallet"] || 0;
+      document.getElementById("edUpg").value = m["upgradeWallet"] || 0;
+      document.getElementById("edPts").value = m["trainingPointsPrincipal"] || 0;
       setMsg("mSearchMsg", `Loaded ${cleanId}.`, "ok");
       setMsg("mEditMsg", "Changes karke Save Changes dabayein.");
     }
 
     document.getElementById("btnFindMember").addEventListener("click", () => {
       loadMemberIntoEditor(document.getElementById("mSearchId").value);
+    });
+
+    document.getElementById("btnShareMember").addEventListener("click", () => {
+      if (!activeEditId) return;
+      const mob = document.getElementById("edMobile").value.trim();
+      const lines = [
+        "*MAGICLIFES — MEMBER SUMMARY*",
+        `Plan ID: *${activeEditId}*`,
+        `Name: ${document.getElementById("edName").value.trim()}`,
+        `Mobile: ${mob}`,
+        `PAN: ${document.getElementById("edPan").value.trim().toUpperCase() || "NA"}`,
+        `Sponsor: ${document.getElementById("edSponsor").value.trim().toUpperCase() || "ROOT"}`,
+        `L / R PV: ${document.getElementById("edLpv").value} / ${document.getElementById("edRpv").value}`,
+        `Cash Wallet: Rs.${Number(document.getElementById("edCash").value || 0).toFixed(2)}`,
+        `Upgrade Wallet: Rs.${Number(document.getElementById("edUpg").value || 0).toFixed(2)}`
+      ];
+      openShareBox(`Member Summary — ${activeEditId}`, lines.join("\n"), mob);
     });
 
     document.getElementById("btnSaveMember").addEventListener("click", async () => {
@@ -405,11 +507,11 @@
           cashWallet: Number(document.getElementById("edCash").value) || 0,
           upgradeWallet: Number(document.getElementById("edUpg").value) || 0,
           trainingPointsPrincipal: Number(document.getElementById("edPts").value) || 0,
-          trainingPointsUpdatedAtMs: Date.now()
+          trainingPointsUpdatedAtMs: Date["now"]()
         });
         setMsg("mEditMsg", `Saved changes for ${activeEditId}.`, "ok");
         loadMembers();
-      } catch (e) { setMsg("mEditMsg", e.message, "err"); }
+      } catch (e) { setMsg("mEditMsg", e["message"], "err"); }
     });
 
     document.getElementById("btnZeroPv").addEventListener("click", async () => {
@@ -446,67 +548,86 @@
         if (snap.empty) { tb.innerHTML = '<tr><td colspan="7">No members yet.</td></tr>'; return; }
         tb.innerHTML = "";
         snap.forEach(s => {
-          const m = s.data();
+          const m = s["data"]();
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td style="font-weight:700;">${s.id}</td>
-            <td>${m.name || "-"}</td>
-            <td>${m.mobile || "-"}</td>
-            <td>${m.pan || "-"}</td>
-            <td>${m.leftPv || 0} / ${m.rightPv || 0}</td>
-            <td>₹${Number(m.cashWallet || 0).toFixed(0)}</td>
-            <td><button class="inline sec" data-editm="${s.id}">Edit</button></td>`;
+            <td style="font-weight:700;">${s["id"]}</td>
+            <td>${m["name"] || "-"}</td>
+            <td>${m["mobile"] || "-"}</td>
+            <td>${m["pan"] || "-"}</td>
+            <td>${m["leftPv"] || 0} / ${m["rightPv"] || 0}</td>
+            <td>₹${Number(m["cashWallet"] || 0).toFixed(0)}</td>
+            <td class="no-print"><button class="inline sec" data-editm="${s["id"]}">Edit</button></td>`;
           tb.appendChild(tr);
         });
         tb.querySelectorAll("[data-editm]").forEach(b => b.addEventListener("click", () => {
-          document.getElementById("mSearchId").value = b.dataset.editm;
-          loadMemberIntoEditor(b.dataset.editm);
+          const mid = b.getAttribute("data-editm");
+          document.getElementById("mSearchId").value = mid;
+          loadMemberIntoEditor(mid);
         }));
-      } catch (e) { tb.innerHTML = `<tr><td colspan="7">${e.message}</td></tr>`; }
+      } catch (e) { tb.innerHTML = `<tr><td colspan="7">${e["message"]}</td></tr>`; }
     }
     document.getElementById("btnLoadMembers").addEventListener("click", loadMembers);
 
     // TRAINING FEE APPROVALS
+    let cachedTr = {};
     async function loadTraining() {
       const tb = document.getElementById("trTbody");
+      cachedTr = {};
       try {
         const snap = await getDocs(query(collection(fdb, "training_requests"), orderBy("createdAt", "desc"), limit(PAGE)));
         if (snap.empty) { tb.innerHTML = '<tr><td colspan="6">No training requests yet.</td></tr>'; return; }
         tb.innerHTML = "";
         snap.forEach(s => {
-          const d = s.data();
-          const badge = d.status === "APPROVED" ? `<span class="badge b-ok">APPROVED</span>` : (d.status === "REJECTED" ? `<span class="badge b-used">REJECTED</span>` : `<span class="badge b-pend">PENDING</span>`);
+          const d = s["data"]();
+          const rid = s["id"];
+          cachedTr[rid] = d;
+          const badge = d["status"] === "APPROVED" ? `<span class="badge b-ok">APPROVED</span>` : (d["status"] === "REJECTED" ? `<span class="badge b-used">REJECTED</span>` : `<span class="badge b-pend">PENDING</span>`);
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td>${d.memberId}</td>
-            <td>${d.name || "-"}</td>
-            <td>₹${d.amount}</td>
-            <td>${d.utr || "-"}</td>
+            <td>${d["memberId"]}</td>
+            <td>${d["name"] || "-"}</td>
+            <td>₹${d["amount"]}</td>
+            <td>${d["utr"] || "-"}</td>
             <td>${badge}</td>
-            <td>
-              ${d.status === "PENDING" ? `<button class="inline sec" data-ok="${s.id}" data-mid="${d.memberId}" data-amt="${d.amount}">Approve</button><button class="inline warn" data-rej="${s.id}">Rej</button>` : ""}
-              <button class="inline danger" data-deltr="${s.id}">Del</button>
+            <td class="no-print">
+              ${d["status"] === "PENDING" ? `<button class="inline sec" data-ok="${rid}">Approve</button><button class="inline warn" data-rej="${rid}">Rej</button>` : ""}
+              <button class="inline danger" data-deltr="${rid}">Del</button>
             </td>`;
           tb.appendChild(tr);
         });
         tb.querySelectorAll("[data-ok]").forEach(b => b.addEventListener("click", async () => {
-          const amt = Number(b.dataset.amt) || 0;
-          await updateDoc(doc(fdb, "training_requests", b.dataset.ok), { status: "APPROVED", approvedAt: serverTimestamp() });
-          await updateDoc(doc(fdb, "members", b.dataset.mid), { trainingPointsPrincipal: increment(amt), trainingPointsUpdatedAtMs: Date.now() });
+          const rid = b.getAttribute("data-ok");
+          const d = cachedTr[rid] || {};
+          const amt = Number(d["amount"] || 0);
+          const mid = d["memberId"];
+          await updateDoc(doc(fdb, "training_requests", rid), { status: "APPROVED", approvedAt: serverTimestamp() });
+          await updateDoc(doc(fdb, "members", mid), { trainingPointsPrincipal: increment(amt), trainingPointsUpdatedAtMs: Date["now"]() });
           await setDoc(doc(fdb, "stats", "global"), { totalCollection: increment(amt) }, { merge: true });
-          setMsg("trAdminMsg", `Approved ₹${amt} for ${b.dataset.mid}.`, "ok");
+          setMsg("trAdminMsg", `Approved ₹${amt} for ${mid}.`, "ok");
+
+          const lines = [
+            "*MAGICLIFES — TRAINING FEE APPROVED*",
+            `Member ID: ${mid}`,
+            `Name: ${d["name"] || "-"}`,
+            `Amount: Rs.${amt.toFixed(2)}`,
+            `Points & PV Added: ${amt}`,
+            `UTR: ${d["utr"] || "-"}`,
+            `Status: APPROVED`
+          ];
+          openShareBox(`Training Approved — ${mid}`, lines.join("\n"), d["mobile"] || "");
           loadTraining();
         }));
         tb.querySelectorAll("[data-rej]").forEach(b => b.addEventListener("click", async () => {
-          await updateDoc(doc(fdb, "training_requests", b.dataset.rej), { status: "REJECTED" });
+          await updateDoc(doc(fdb, "training_requests", b.getAttribute("data-rej")), { status: "REJECTED" });
           loadTraining();
         }));
         tb.querySelectorAll("[data-deltr]").forEach(b => b.addEventListener("click", async () => {
           if (!confirm("Delete training request?")) return;
-          await deleteDoc(doc(fdb, "training_requests", b.dataset.deltr));
+          await deleteDoc(doc(fdb, "training_requests", b.getAttribute("data-deltr")));
           loadTraining();
         }));
-      } catch (e) { tb.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`; }
+      } catch (e) { tb.innerHTML = `<tr><td colspan="6">${e["message"]}</td></tr>`; }
     }
     document.getElementById("btnLoadTr").addEventListener("click", loadTraining);
 
