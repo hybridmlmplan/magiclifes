@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magiclifes — Session & Royalty Closing</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --primary:#0f4c81; --accent:#0ea5a4; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --warn:#b45309; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:linear-gradient(135deg,#0f4c81,#0ea5a4); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    header h1 { margin:0; font-size:18px; }
+    .nav-links { display:flex; gap:10px; flex-wrap:wrap; }
+    .nav-links a { color:#e0f2fe; font-size:12px; text-decoration:none; font-weight:600; }
+    .container { max-width:980px; margin:0 auto; padding:12px; }
+    .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+    .tab-btn { width:auto; margin:0; flex:0 0 auto; border:1px solid var(--border); background:#fff; color:var(--text); padding:8px 13px; border-radius:999px; font-size:12px; font-weight:600; cursor:pointer; }
+    .tab-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(15,23,42,.04); }
+    .card h2 { margin:0 0 10px; font-size:16px; color:var(--primary); }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
+    .kpi { background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:10px; }
+    .kpi .lbl { font-size:11px; color:var(--muted); font-weight:600; }
+    .kpi .val { font-size:16px; font-weight:700; margin-top:2px; }
+    label { display:block; font-size:11px; font-weight:600; color:var(--muted); margin:6px 0 3px; }
+    input,select,button { width:100%; padding:9px 11px; border-radius:9px; font-size:13px; }
+    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    .upper { text-transform:uppercase; }
+    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:10px; }
+    button.sec { background:var(--accent); }
+    button.warn { background:var(--warn); }
+    button.danger { background:var(--danger); }
+    button.wa { background:#16a34a; }
+    button.inline { width:auto; margin:2px 2px 2px 0; padding:5px 9px; font-size:11px; border-radius:7px; }
+    textarea.share-txt { width:100%; min-height:125px; padding:9px; border:1px solid var(--border); border-radius:9px; font-size:12px; font-family:monospace; background:#f8fafc; color:var(--text); margin-top:8px; }
+    .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); word-break:break-word; }
+    .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+    .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+    .tbl-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:540px; }
+    th,td { border-bottom:1px solid var(--border); padding:6px 5px; text-align:left; vertical-align:middle; }
+    th { background:#f8fafc; color:var(--muted); white-space:nowrap; }
+    .hidden { display:none; }
+    @media print { header, .no-print, .tabs { display:none !important; } body { background:#fff; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Magiclifes — Closing & Payout Engine</h1>
+      <div style="font-size:11px;opacity:.9;">Binary Session Closing (Weaker ZERO) • TR100 18% Royalty • 4% Self/Sponsor • TDS & WhatsApp</div>
+    </div>
+    <div class="nav-links">
+      <a href="./index.html">← Home</a>
+      <a href="./admin.html">Finance Admin</a>
+      <a href="./members-admin.html">Members Admin</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="binary">Daily Binary Closing</button>
+      <button class="tab-btn" data-tab="royalty">Monthly 18% Royalty + 4%</button>
+      <button class="tab-btn" data-tab="history">Closings History</button>
+    </div>
+
+    <!-- DIGITAL SHARE BOX -->
+    <div id="shareCard" class="card hidden">
+      <h2 id="shareTitle">Digital Closing Report</h2>
+      <textarea id="shareText" class="share-txt" readonly></textarea>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <button class="inline sec" id="btnCopyShare">Copy Report</button>
+        <button class="inline wa" id="btnWaShare">Send on WhatsApp</button>
+        <button class="inline" onclick="window.print()">Print PDF</button>
+        <button class="inline warn" id="btnCloseShare">Close</button>
+      </div>
+      <div id="shareMsg" class="msg hidden"></div>
+    </div>
+
+    <!-- TAB 1: DAILY BINARY SESSION CLOSING -->
+    <section id="tab-binary" class="tab-pane">
+      <div class="card">
+        <h2>Daily Binary Session Closing (Weaker Side PV = ZERO)</h2>
+        <div class="grid2">
+          <div>
+            <label>Select Plan</label>
+            <select id="binPlan">
+              <option value="CP10">Channel Partner (10 PV)</option>
+              <option value="TR100">Self Development Training (100 PV)</option>
+              <option value="SMPL190">Global SMPL (190 PV)</option>
+            </select>
+          </div>
+          <div>
+            <label>TDS % (With PAN default 5%)</label>
+            <input id="binTds" type="number" min="0" max="30" step="0.5" value="5" />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <button class="inline sec" id="btnPreviewBin">Preview Matching (Dry Run)</button>
+          <button class="inline danger" id="btnRunBin">Run Binary Session Closing</button>
+        </div>
+        <div id="binMsg" class="msg">Pehle "Preview Matching" dabakar verify karein, phir "Run Binary Session Closing" dabayein.</div>
+        <div class="tbl-wrap" style="margin-top:10px;">
+          <table>
+            <thead><tr><th>Plan ID</th><th>Name</th><th>L / R PV</th><th>Matched</th><th>Gross ₹</th><th>10% Admin</th><th>TDS ₹</th><th>Net ₹</th></tr></thead>
+            <tbody id="binTbody"><tr><td colspan="8">Preview nahi kiya gaya.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MONTHLY TR100 18% ROYALTY + 4% SELF/SPONSOR -->
+    <section id="tab-royalty" class="tab-pane hidden">
+      <div class="card">
+        <h2>Monthly Pool Summary (Live Unsettled Pool)</h2>
+        <div class="kpis">
+          <div class="kpi"><div class="lbl">Product Purchase PV</div><div class="val" id="kProdPv">0</div></div>
+          <div class="kpi"><div class="lbl">Training Fee PV</div><div class="val" id="kTrPv">0</div></div>
+          <div class="kpi"><div class="lbl">Ride 1% PV</div><div class="val" id="kRidePv">0</div></div>
+          <div class="kpi"><div class="lbl">Total 18% Royalty ₹</div><div class="val" id="kRoyAmt">₹0.00</div></div>
+        </div>
+        <div class="grid2" style="margin-top:10px;">
+          <div>
+            <label>TDS % on Royalty & 4% Payout</label>
+            <input id="royTds" type="number" min="0" max="30" step="0.5" value="5" />
+          </div>
+          <div>
+            <label>Qualified TR100 Royalty IDs (comma separated)</label>
+            <input id="royIds" class="upper" placeholder="e.g. TR1001, TR1002" />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <button class="inline sec" id="btnLoadPool">Refresh Pool & Auto-Load TR100</button>
+          <button class="inline" id="btnRun4Pct">Credit 4% (CP/SMPL=Self, TR100=Sponsor)</button>
+          <button class="inline danger" id="btnRunRoyalty">Distribute 18% Royalty Pool</button>
+        </div>
+        <div id="royMsg" class="msg">CP/SMPL repurchase ka 4% buyer ke wallet mein, aur TR100 ka 4% Sponsor ko. 18% Royalty sirf TR100 achievers mein.</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CLOSINGS HISTORY -->
+    <section id="tab-history" class="tab-pane hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h2 style="margin:0;">Closings History (Latest 25)</h2>
+          <button class="inline sec" id="btnLoadHist">Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Closing No</th><th>Type</th><th>Plan/Pool</th><th>Count</th><th>Gross ₹</th><th>Admin ₹</th><th>Net ₹</th><th>Share</th></tr></thead>
+            <tbody id="histTbody"><tr><td colspan="8">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { app, PORTAL_CONFIG, calculatePayoutWaterfall } from "./config.js";
+    import {
+      getFirestore, collection, doc, setDoc, updateDoc, addDoc, getDoc,
+      query, where, orderBy, limit, getDocs, increment, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const fdb = getFirestore(app);
+    const PAGE = PORTAL_CONFIG.pageSize || 25;
+    let binPreviewRows = [];
+    let poolData = { prodPv: 0, trPv: 0, ridePv: 0, totalPv: 0, royaltyRs: 0 };
+
+    const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+
+    function openShareBox(title, text) {
+      document.getElementById("shareTitle").textContent = title;
+      document.getElementById("shareText").value = text;
+      document.getElementById("shareMsg").classList.add("hidden");
+      document.getElementById("shareCard").classList.remove("hidden");
+    }
+    document.getElementById("btnCopyShare").addEventListener("click", async () => {
+      const txt = document.getElementById("shareText").value;
+      document.getElementById("shareText").select();
+      try { await navigator.clipboard.writeText(txt); setMsg("shareMsg", "Report copy ho gaya!", "ok"); }
+      catch (_) { document.execCommand("copy"); setMsg("shareMsg", "Report copy ho gaya!", "ok"); }
+      document.getElementById("shareMsg").classList.remove("hidden");
+    });
+    document.getElementById("btnWaShare").addEventListener("click", () => {
+      const txt = encodeURIComponent(document.getElementById("shareText").value);
+      window.open(`https://wa.me/?text=${txt}`, "_blank");
+    });
+    document.getElementById("btnCloseShare").addEventListener("click", () => {
+      document.getElementById("shareCard").classList.add("hidden");
+    });
+
+    document.querySelectorAll("input.upper").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const s = inp.selectionStart, e = inp.selectionEnd;
+        inp.value = inp.value.toUpperCase();
+        try { inp.setSelectionRange(s, e); } catch (_) {}
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
+        const target = btn.getAttribute("data-tab");
+        document.getElementById("tab-" + target).classList.remove("hidden");
+        if (target === "royalty") loadPoolSummary();
+        if (target === "history") loadHistory();
+      });
+    });
+
+    async function previewBinary() {
+      const planCode = document.getElementById("binPlan").value;
+      const tdsPct = Math.max(0, Number(document.getElementById("binTds").value) || 0);
+      const pct = PORTAL_CONFIG.plans[planCode]?.pairPayoutPct || 50;
+      const tb = document.getElementById("binTbody");
+      tb.innerHTML = '<tr><td colspan="8">Checking members...</td></tr>';
+      binPreviewRows = [];
+      try {
+        const snap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", planCode)));
+        snap.forEach(s => {
+          const m = s["data"]();
+          const lpv = Number(m["leftPv"] || 0);
+          const rpv = Number(m["rightPv"] || 0);
+          const matched = Math.min(lpv, rpv);
+          if (matched <= 0) return;
+          const gross = Number(((matched * pct) / 100).toFixed(2));
+          const wf = calculatePayoutWaterfall(gross, tdsPct);
+          binPreviewRows.push({
+            memberId: s["id"],
+            memberName: m["name"] || s["id"],
+            pan: (m["pan"] || "NO_PAN").toUpperCase(),
+            lpv, rpv, matched,
+            newLpv: Number((lpv - matched).toFixed(2)),
+            newRpv: Number((rpv - matched).toFixed(2)),
+            gross: wf.gross, adminCharge: wf.adminCharge, tds: wf.tds, netPayable: wf.netPayable
+          });
+        });
+        tb.innerHTML = "";
+        if (binPreviewRows.length === 0) {
+          tb.innerHTML = '<tr><td colspan="8">Is plan mein koi matching PV nahi mila.</td></tr>';
+          setMsg("binMsg", `${planCode}: 0 members matched.`, "");
+          return;
+        }
+        binPreviewRows.forEach(r => {
+          tb.innerHTML += `<tr>
+            <td><b>${r.memberId}</b></td><td>${r.memberName}</td>
+            <td>${r.lpv} / ${r.rpv}</td><td><b>${r.matched}</b></td>
+            <td>₹${r.gross.toFixed(2)}</td><td>₹${r.adminCharge.toFixed(2)}</td>
+            <td>₹${r.tds.toFixed(2)}</td><td><b>₹${r.netPayable.toFixed(2)}</b></td>
+          </tr>`;
+        });
+        setMsg("binMsg", `${planCode}: ${binPreviewRows.length} members match hue. Verify karke "Run Binary Session Closing" dabayein.`, "ok");
+      } catch (e) { setMsg("binMsg", e.message, "err"); }
+    }
+    document.getElementById("btnPreviewBin").addEventListener("click", previewBinary);
+
+    document.getElementById("btnRunBin").addEventListener("click", async () => {
+      if (binPreviewRows.length === 0) { await previewBinary(); if (binPreviewRows.length === 0) return; }
+      const planCode = document.getElementById("binPlan").value;
+      if (!confirm(`${planCode} ke ${binPreviewRows.length} members ka Session Closing run karein? Weaker side PV ZERO ho jayega.`)) return;
+
+      let sumGross = 0, sumAdmin = 0, sumTds = 0, sumNet = 0;
+      const closingNo = `BIN-${planCode}-${String(Date["now"]()).slice(-5)}`;
+      const waLines = [`*MAGICLIFES — BINARY CLOSING REPORT*`, `Closing: ${closingNo} | Plan: ${planCode}`, "---"];
+
+      try {
+        for (const r of binPreviewRows) {
+          sumGross += r.gross; sumAdmin += r.adminCharge; sumTds += r.tds; sumNet += r.netPayable;
+          await updateDoc(doc(fdb, "members", r.memberId), {
+            leftPv: r.newLpv, rightPv: r.newRpv,
+            cashWallet: increment(r.netPayable)
+          });
+          await addDoc(collection(fdb, "tds_ledger"), {
+            memberId: r.memberId, pan: r.pan, planCode,
+            sourceType: "BINARY_CLOSING", closingNo,
+            gross: r.gross, adminCharge: r.adminCharge, tds: r.tds, net: r.netPayable,
+            createdAt: serverTimestamp()
+          });
+          waLines.push(`${r.memberId} (${r.matched} PV): Net Rs.${r.netPayable.toFixed(2)} (TDS Rs.${r.tds.toFixed(2)})`);
+        }
+        const reportText = [
+          ...waLines, "---",
+          `Members: ${binPreviewRows.length}`,
+          `Gross: Rs.${sumGross.toFixed(2)} | 10% Admin: Rs.${sumAdmin.toFixed(2)} | TDS: Rs.${sumTds.toFixed(2)}`,
+          `*Total Net Paid: Rs.${sumNet.toFixed(2)}*`
+        ].join("\n");
+
+        await addDoc(collection(fdb, "closings"), {
+          closingNo, type: "BINARY_CLOSING", target: planCode, count: binPreviewRows.length,
+          gross: Number(sumGross.toFixed(2)), adminCharge: Number(sumAdmin.toFixed(2)),
+          tds: Number(sumTds.toFixed(2)), net: Number(sumNet.toFixed(2)),
+          reportText, createdAtMs: Date["now"](), createdAt: serverTimestamp()
+        });
+        await setDoc(doc(fdb, "stats", "global"), {
+          totalAdminCharge: increment(Number(sumAdmin.toFixed(2))),
+          totalTds: increment(Number(sumTds.toFixed(2))),
+          totalPayouts: increment(Number(sumNet.toFixed(2)))
+        }, { merge: true });
+
+        setMsg("binMsg", `Closing ${closingNo} complete! Net ₹${sumNet.toFixed(2)} credited.`, "ok");
+        openShareBox(`Binary Closing — ${closingNo}`, reportText);
+        binPreviewRows = [];
+        document.getElementById("binTbody").innerHTML = '<tr><td colspan="8">Closing done.</td></tr>';
+      } catch (e) { setMsg("binMsg", e.message, "err"); }
+    });
+
+    async function loadPoolSummary() {
+      try {
+        const gSnap = await getDoc(doc(fdb, "stats", "global"));
+        const g = gSnap.exists() ? gSnap["data"]() : {};
+        const ridePv = Number(g["rideRoyaltyPv"] || 0);
+
+        let prodPv = 0;
+        const sSnap = await getDocs(query(collection(fdb, "member_sales"), limit(200)));
+        sSnap.forEach(s => {
+          const d = s["data"]();
+          if (!d["royaltySettled"]) prodPv += Number(d["totalPv"] || 0);
+        });
+
+        let trPv = 0;
+        const tSnap = await getDocs(query(collection(fdb, "training_requests"), where("status", "==", "APPROVED"), limit(200)));
+        tSnap.forEach(s => {
+          const d = s["data"]();
+          if (!d["royaltySettled"]) trPv += Number(d["pv"] || 0);
+        });
+
+        const totalPv = Number((prodPv + trPv + ridePv).toFixed(2));
+        const royaltyRs = Number(((totalPv * 18) / 100).toFixed(2));
+        poolData = { prodPv, trPv, ridePv, totalPv, royaltyRs };
+
+        document.getElementById("kProdPv").textContent = prodPv.toFixed(2);
+        document.getElementById("kTrPv").textContent = trPv.toFixed(2);
+        document.getElementById("kRidePv").textContent = ridePv.toFixed(2);
+        document.getElementById("kRoyAmt").textContent = "₹" + royaltyRs.toFixed(2);
+
+        if (!document.getElementById("royIds").value.trim()) {
+          const trSnap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", "TR100"), limit(100)));
+          const ids = [];
+          trSnap.forEach(s => ids.push(s["id"]));
+          document.getElementById("royIds").value = ids.join(", ");
+        }
+      } catch (e) { setMsg("royMsg", e.message, "err"); }
+    }
+    document.getElementById("btnLoadPool").addEventListener("click", loadPoolSummary);
+
+    document.getElementById("btnRun4Pct").addEventListener("click", async () => {
+      const tdsPct = Math.max(0, Number(document.getElementById("royTds").value) || 0);
+      if (!confirm("Unsettled Member Sales ka 4% (CP/SMPL=Self Wallet, TR100=Sponsor) credit karein?")) return;
+      let count = 0, sumGross = 0, sumAdmin = 0, sumTds = 0, sumNet = 0;
+      const closingNo = `DIR4-${String(Date["now"]()).slice(-5)}`;
+      try {
+        const sSnap = await getDocs(query(collection(fdb, "member_sales"), limit(200)));
+        for (const s of sSnap.docs) {
+          const d = s["data"]();
+          if (d["fourPctSettled"]) continue;
+          const pv = Number(d["totalPv"] || 0);
+          if (pv <= 0) continue;
+          const targetId = d["directBonusTo"] || d["memberId"];
+          const gross = Number(((pv * 4) / 100).toFixed(2));
+          const wf = calculatePayoutWaterfall(gross, tdsPct);
+          if (targetId && targetId !== "ADMIN_ROOT") {
+            await updateDoc(doc(fdb, "members", targetId), { cashWallet: increment(wf.netPayable) });
+            await addDoc(collection(fdb, "tds_ledger"), {
+              memberId: targetId, pan: d["memberPan"] || "NA", planCode: d["buyerPlanCode"] || "",
+              sourceType: d["directBonusTargetType"] === "SPONSOR_WALLET" ? "DIRECT_4_SPONSOR" : "SELF_4_REPURCHASE",
+              closingNo, gross: wf.gross, adminCharge: wf.adminCharge, tds: wf.tds, net: wf.netPayable,
+              createdAt: serverTimestamp()
+            });
+          }
+          await updateDoc(doc(fdb, "member_sales", s["id"]), { fourPctSettled: true });
+          count++; sumGross += wf.gross; sumAdmin += wf.adminCharge; sumTds += wf.tds; sumNet += wf.netPayable;
+        }
+        if (count === 0) return setMsg("royMsg", "Koi pending 4% bill nahi mila.", "");
+        const reportText = [
+          "*MAGICLIFES — 4% DIRECT/SELF CLOSING*",
+          `Closing: ${closingNo} | Bills: ${count}`,
+          `Gross: Rs.${sumGross.toFixed(2)} | 10% Admin: Rs.${sumAdmin.toFixed(2)} | TDS: Rs.${sumTds.toFixed(2)}`,
+          `*Total Net Credited: Rs.${sumNet.toFixed(2)}*`
+        ].join("\n");
+        await addDoc(collection(fdb, "closings"), {
+          closingNo, type: "DIRECT_OR_SELF_4", target: "ALL_SALES", count,
+          gross: Number(sumGross.toFixed(2)), adminCharge: Number(sumAdmin.toFixed(2)),
+          tds: Number(sumTds.toFixed(2)), net: Number(sumNet.toFixed(2)),
+          reportText, createdAtMs: Date["now"](), createdAt: serverTimestamp()
+        });
+        await setDoc(doc(fdb, "stats", "global"), {
+          totalAdminCharge: increment(Number(sumAdmin.toFixed(2))),
+          totalTds: increment(Number(sumTds.toFixed(2))),
+          totalPayouts: increment(Number(sumNet.toFixed(2)))
+        }, { merge: true });
+        setMsg("royMsg", `4% closing done! ${count} bills • Net ₹${sumNet.toFixed(2)} credited.`, "ok");
+        openShareBox(`4% Bonus Report — ${closingNo}`, reportText);
+      } catch (e) { setMsg("royMsg", e.message, "err"); }
+    });
+
+    document.getElementById("btnRunRoyalty").addEventListener("click", async () => {
+      await loadPoolSummary();
+      const rawIds = document.getElementById("royIds").value.split(",").map(x => x.trim().toUpperCase()).filter(Boolean);
+      const ids = Array.from(new Set(rawIds));
+      if (ids.length === 0) return setMsg("royMsg", "Kam se kam 1 qualified TR100 ID dalein.", "err");
+      if (poolData.royaltyRs <= 0) return setMsg("royMsg", "18% Royalty pool abhi ₹0 hai.", "err");
+      const tdsPct = Math.max(0, Number(document.getElementById("royTds").value) || 0);
+      const grossPerId = Number((poolData.royaltyRs / ids.length).toFixed(2));
+      const wf = calculatePayoutWaterfall(grossPerId, tdsPct);
+      if (!confirm(`₹${poolData.royaltyRs.toFixed(2)} pool ko ${ids.length} TR100 achievers mein baantein (Gross ₹${grossPerId}/ID, Net ₹${wf.netPayable}/ID)?`)) return;
+
+      const closingNo = `ROY18-${String(Date["now"]()).slice(-5)}`;
+      try {
+        for (const mid of ids) {
+          await updateDoc(doc(fdb, "members", mid), { cashWallet: increment(wf.netPayable) });
+          await addDoc(collection(fdb, "tds_ledger"), {
+            memberId: mid, pan: "TR100_ROYALTY", planCode: "TR100",
+            sourceType: "MONTHLY_ROYALTY_18", closingNo,
+            gross: wf.gross, adminCharge: wf.adminCharge, tds: wf.tds, net: wf.netPayable,
+            createdAt: serverTimestamp()
+          });
+        }
+        const sSnap = await getDocs(query(collection(fdb, "member_sales"), limit(200)));
+        for (const s of sSnap.docs) {
+          if (!s["data"]()["royaltySettled"]) await updateDoc(doc(fdb, "member_sales", s["id"]), { royaltySettled: true });
+        }
+        const tSnap = await getDocs(query(collection(fdb, "training_requests"), where("status", "==", "APPROVED"), limit(200)));
+        for (const s of tSnap.docs) {
+          if (!s["data"]()["royaltySettled"]) await updateDoc(doc(fdb, "training_requests", s["id"]), { royaltySettled: true });
+        }
+        await setDoc(doc(fdb, "stats", "global"), {
+          rideRoyaltyPv: 0,
+          totalAdminCharge: increment(Number((wf.adminCharge * ids.length).toFixed(2))),
+          totalTds: increment(Number((wf.tds * ids.length).toFixed(2))),
+          totalPayouts: increment(Number((wf.netPayable * ids.length).toFixed(2)))
+        }, { merge: true });
+
+        const reportText = [
+          "*MAGICLIFES — 18% TR100 ROYALTY REPORT*",
+          `Closing: ${closingNo} | Pool PV: ${poolData.totalPv}`,
+          `Total 18% Pool: Rs.${poolData.royaltyRs.toFixed(2)}`,
+          `TR100 Achievers (${ids.length}): ${ids.join(", ")}`,
+          `Per ID Gross: Rs.${grossPerId.toFixed(2)} | 10% Admin: Rs.${wf.adminCharge.toFixed(2)} | TDS: Rs.${wf.tds.toFixed(2)}`,
+          `*Per ID Net Credited: Rs.${wf.netPayable.toFixed(2)}*`
+        ].join("\n");
+
+        await addDoc(collection(fdb, "closings"), {
+          closingNo, type: "MONTHLY_ROYALTY_18", target: "TR100", count: ids.length,
+          gross: poolData.royaltyRs, adminCharge: Number((wf.adminCharge * ids.length).toFixed(2)),
+          tds: Number((wf.tds * ids.length).toFixed(2)), net: Number((wf.netPayable * ids.length).toFixed(2)),
+          reportText, createdAtMs: Date["now"](), createdAt: serverTimestamp()
+        });
+        setMsg("royMsg", `Royalty ${closingNo} distributed! Net ₹${wf.netPayable}/ID.`, "ok");
+        openShareBox(`18% Royalty Closing — ${closingNo}`, reportText);
+        loadPoolSummary();
+      } catch (e) { setMsg("royMsg", e.message, "err"); }
+    });
+
+    async function loadHistory() {
+      const tb = document.getElementById("histTbody");
+      try {
+        const snap = await getDocs(query(collection(fdb, "closings"), orderBy("createdAt", "desc"), limit(PAGE)));
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="8">No closings yet.</td></tr>'; return; }
+        const rows = [];
+        tb.innerHTML = "";
+        snap.forEach(s => {
+          const r = { id: s["id"], ...s["data"]() };
+          rows.push(r);
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td style="font-family:monospace;font-weight:700;">${r.closingNo}</td>
+            <td>${r.type}</td><td>${r.target}</td><td>${r.count}</td>
+            <td>₹${Number(r.gross || 0).toFixed(2)}</td>
+            <td>₹${Number(r.adminCharge || 0).toFixed(2)}</td>
+            <td><b>₹${Number(r.net || 0).toFixed(2)}</b></td>
+            <td><button class="inline sec" data-csh="${r["id"]}">Share</button></td>`;
+          tb.appendChild(tr);
+        });
+        tb.querySelectorAll("[data-csh]").forEach(b => b.addEventListener("click", () => {
+          const r = rows.find(x => x["id"] === b.getAttribute("data-csh"));
+          if (r) openShareBox(`Closing Report — ${r.closingNo}`, r.reportText || "");
+        }));
+      } catch (e) { tb.innerHTML = `<tr><td colspan="8">${e.message}</td></tr>`; }
+    }
+    document.getElementById("btnLoadHist").addEventListener("click", loadHistory);
+  </script>
+</body>
+</html>
