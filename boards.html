@@ -54,7 +54,7 @@
   <header>
     <div>
       <h1>Magiclifes — 11 Boards & Royalty Achievers</h1>
-      <div style="font-size:11px;opacity:.9;">CP10 (10 PV) • TR100 (100 PV • Royalty #1/#3/#5/#7/#9/#11) • SMPL190 (190 PV)</div>
+      <div style="font-size:11px;opacity:.9;">18% Cumulative Royalty: B1(2%) • B3(2%) • B5(3%) • B7(3%) • B9(4%) • B11(4%)</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
@@ -101,7 +101,7 @@
         <div class="tbl-wrap">
           <table>
             <thead>
-              <tr><th>Board</th><th>Entry PV</th><th>50% Pair Payout ₹</th><th>8-Pair Cycle</th><th>Royalty Status</th><th>Members</th></tr>
+              <tr><th>Board</th><th>Entry PV</th><th>50% Pair Payout ₹</th><th>8-Pair Cycle</th><th>Royalty Slab</th><th>Members</th></tr>
             </thead>
             <tbody id="boardsTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
           </table>
@@ -141,7 +141,7 @@
           </div>
           <div>
             <label>Search ID / Name</label>
-            <input id="fSearch" class="upper" placeholder="e.g. CP1001" />
+            <input id="fSearch" class="upper" placeholder="e.g. TR1001" />
           </div>
         </div>
         <div class="tbl-wrap">
@@ -150,15 +150,15 @@
             <tbody id="achTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
           </table>
         </div>
-        <div id="achMsg" class="msg">Kisi member ka Board manual update karne ke liye dropdown se Board select karke "Save" dabayein.</div>
+        <div id="achMsg" class="msg">Kisi member ka Board update karne ke liye dropdown se Board select karke "Save" dabayein. TR100 members upar ke board par jaane par bhi niche ke Royalty pools mein bane rahenge.</div>
       </div>
     </section>
 
-    <!-- TAB 3: KAUN KITNA ROYALTY PAYEGA -->
+    <!-- TAB 3: KAUN KITNA ROYALTY PAYEGA (CUMULATIVE 2/2/3/3/4/4%) -->
     <section id="tab-royalty" class="tab-pane hidden">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <h2 style="margin:0;">TR100 18% Royalty Live Breakdown</h2>
+          <h2 style="margin:0;">TR100 18% Cumulative Royalty (2/2/3/3/4/4%)</h2>
           <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="inline sec" id="btnRefreshRoy">Refresh Pool</button>
             <button class="inline wa" id="btnShareRoy">WhatsApp / Copy Report</button>
@@ -169,9 +169,18 @@
           <div class="kpi"><div class="lbl">Training PV</div><div class="val" id="rTrPv">0.00</div></div>
           <div class="kpi"><div class="lbl">Ride 1% PV</div><div class="val" id="rRidePv">0.00</div></div>
           <div class="kpi"><div class="lbl">Total Pool PV</div><div class="val" id="rTotPv">0.00</div></div>
-          <div class="kpi ok"><div class="lbl">18% Royalty ₹</div><div class="val" id="rPoolRs">₹0.00</div></div>
-          <div class="kpi"><div class="lbl">Qualified TR100 IDs</div><div class="val" id="rCount">0</div></div>
+          <div class="kpi ok"><div class="lbl">Total 18% Pool ₹</div><div class="val" id="rPoolRs">₹0.00</div></div>
+          <div class="kpi"><div class="lbl">TR100 Achievers</div><div class="val" id="rCount">0</div></div>
         </div>
+
+        <h2 style="font-size:14px;margin:10px 0 6px;">Slab-wise Pool Breakdown (Lifetime Cumulative)</h2>
+        <div class="tbl-wrap" style="margin-bottom:12px;">
+          <table>
+            <thead><tr><th>Royalty Pool</th><th>Rate %</th><th>Pool Amount ₹</th><th>Qualified TR100 (Board ≥)</th><th>Per-ID Gross ₹</th></tr></thead>
+            <tbody id="slabTbody"><tr><td colspan="5">Loading...</td></tr></tbody>
+          </table>
+        </div>
+
         <div class="grid2 no-print" style="margin-bottom:8px;">
           <div>
             <label>TDS % (Deduction Preview)</label>
@@ -181,13 +190,15 @@
             <button id="btnRecalcRoy" class="sec" style="margin-top:0;">Recalculate Split</button>
           </div>
         </div>
+
+        <h2 style="font-size:14px;margin:8px 0 6px;">Member-wise Cumulative Royalty Payable</h2>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>TR100 ID</th><th>Name</th><th>Board</th><th>Gross Share ₹</th><th>−10% Admin ₹</th><th>−TDS ₹</th><th>Net Payable ₹</th></tr></thead>
-            <tbody id="royTbody"><tr><td colspan="7">Loading...</td></tr></tbody>
+            <thead><tr><th>TR100 ID</th><th>Name</th><th>Board</th><th>Active Pools</th><th>Gross ₹</th><th>−10% Admin</th><th>−TDS ₹</th><th>Net Payable ₹</th></tr></thead>
+            <tbody id="royTbody"><tr><td colspan="8">Loading...</td></tr></tbody>
           </table>
         </div>
-        <div id="royMsg" class="msg">Sirf TR100 plan ke Royalty Boards (#1, #3, #5, #7, #9, #11) par active achievers ko equal share preview dikhta hai. Final payout <b>closing.html</b> se run karein.</div>
+        <div id="royMsg" class="msg">Cumulative Rule: Board #5 achiever ko B1 (2%) + B3 (2%) + B5 (3%) teeno pool se share milta hai — niche ke pool se naam kabhi nahi hata. Final payout <b>closing.html</b> se run karein.</div>
       </div>
     </section>
   </main>
@@ -199,7 +210,15 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const fdb = getFirestore(app);
-    const ROYALTY_BOARDS = [1, 3, 5, 7, 9, 11];
+    const ROYALTY_SLABS = [
+      { board: 1, pct: 2 },
+      { board: 3, pct: 2 },
+      { board: 5, pct: 3 },
+      { board: 7, pct: 3 },
+      { board: 9, pct: 4 },
+      { board: 11, pct: 4 }
+    ];
+    const slabPctMap = { 1: 2, 3: 2, 5: 3, 7: 3, 9: 4, 11: 4 };
 
     const BOARD_TABLES = {
       CP10: [
@@ -285,6 +304,51 @@
     let allMembers = [];
     let royPool = { prodPv: 0, trPv: 0, ridePv: 0, totalPv: 0, royaltyRs: 0 };
 
+    function computeCumulativeRoyalty(totalPoolPv, membersList, tdsPct) {
+      const trMembers = membersList.filter(m => m["planCode"] === "TR100");
+      const slabSummary = [];
+      const memberMap = {};
+      trMembers.forEach(m => {
+        memberMap[m["id"]] = {
+          id: m["id"],
+          name: m["name"],
+          board: m["currentBoard"],
+          pools: [],
+          gross: 0
+        };
+      });
+
+      ROYALTY_SLABS.forEach(sl => {
+        const poolRs = Number(((totalPoolPv * sl["pct"]) / 100).toFixed(2));
+        const qual = trMembers.filter(m => m["currentBoard"] >= sl["board"]);
+        const perId = qual.length ? Number((poolRs / qual.length).toFixed(2)) : 0;
+        slabSummary.push({ board: sl["board"], pct: sl["pct"], poolRs, count: qual.length, perId });
+        qual.forEach(m => {
+          memberMap[m["id"]]["pools"].push(`B${sl["board"]}`);
+          memberMap[m["id"]]["gross"] += perId;
+        });
+      });
+
+      const payouts = Object.values(memberMap)
+        .filter(x => x["pools"].length > 0)
+        .map(x => {
+          const wf = calculatePayoutWaterfall(Number(x["gross"].toFixed(2)), tdsPct);
+          return {
+            id: x["id"],
+            name: x["name"],
+            board: x["board"],
+            pools: x["pools"].join("+"),
+            gross: wf["gross"],
+            adminCharge: wf["adminCharge"],
+            tds: wf["tds"],
+            netPayable: wf["netPayable"]
+          };
+        })
+        .sort((a, b) => b["board"] - a["board"]);
+
+      return { slabSummary, payouts };
+    }
+
     async function loadAllMembers() {
       try {
         const snap = await getDocs(query(collection(fdb, "members"), limit(500)));
@@ -297,9 +361,7 @@
             planCode: d["planCode"] || "CP10",
             currentBoard: Math.min(11, Math.max(1, Number(d["currentBoard"] || 1))),
             totalLeftPv: Number(d["totalLeftPv"] || 0),
-            totalRightPv: Number(d["totalRightPv"] || 0),
-            leftPv: Number(d["leftPv"] || 0),
-            rightPv: Number(d["rightPv"] || 0)
+            totalRightPv: Number(d["totalRightPv"] || 0)
           });
         });
         renderBoardsTable();
@@ -317,8 +379,9 @@
       rows.forEach(r => {
         const payout = Number((r["pv"] * 0.5).toFixed(2));
         const cnt = allMembers.filter(m => m["planCode"] === plan && m["currentBoard"] === r["b"]).length;
-        const royTag = plan === "TR100" && ROYALTY_BOARDS.includes(r["b"])
-          ? `<span class="badge b-roy">18% Royalty Board</span>`
+        const pct = slabPctMap[r["b"]] || 0;
+        const royTag = (plan === "TR100" && pct > 0)
+          ? `<span class="badge b-roy">${pct}% Royalty Slab</span>`
           : `<span class="badge b-ok">Binary</span>`;
         tb.innerHTML += `<tr>
           <td><b>#${r["b"]} — ${r["name"]}</b></td>
@@ -355,7 +418,10 @@
           const n = i + 1;
           return `<option value="${n}" ${m["currentBoard"] === n ? "selected" : ""}>B${n}</option>`;
         }).join("");
-        const royMark = (m["planCode"] === "TR100" && ROYALTY_BOARDS.includes(m["currentBoard"])) ? ' <span class="badge b-roy">Royalty</span>' : "";
+        const activeSlabs = m["planCode"] === "TR100"
+          ? ROYALTY_SLABS.filter(s => m["currentBoard"] >= s["board"]).map(s => `B${s["board"]}`).join("+")
+          : "";
+        const royMark = activeSlabs ? ` <span class="badge b-roy">${activeSlabs}</span>` : "";
         tb.innerHTML += `<tr>
           <td><b>${m["id"]}</b></td>
           <td>${m["name"]}</td>
@@ -396,8 +462,10 @@
         .sort((a, b) => b["currentBoard"] - a["currentBoard"])
         .slice(0, 40)
         .forEach(m => {
-          const r = (m["planCode"] === "TR100" && ROYALTY_BOARDS.includes(m["currentBoard"])) ? " [Royalty]" : "";
-          lines.push(`${m["id"]} • ${m["name"]} • ${m["planCode"]} • Board #${m["currentBoard"]}${r}`);
+          const sl = m["planCode"] === "TR100"
+            ? ROYALTY_SLABS.filter(s => m["currentBoard"] >= s["board"]).map(s => `B${s["board"]}`).join("+")
+            : "";
+          lines.push(`${m["id"]} • ${m["name"]} • ${m["planCode"]} • Board #${m["currentBoard"]}${sl ? " [" + sl + "]" : ""}`);
         });
       openShareBox("Board Achiever List", lines.join("\n"));
     });
@@ -440,25 +508,37 @@
 
     function renderRoyaltySplit() {
       const tdsPct = Number(document.getElementById("rTdsPct").value || 0);
-      const qualified = allMembers.filter(m => m["planCode"] === "TR100" && ROYALTY_BOARDS.includes(m["currentBoard"]));
-      document.getElementById("rCount").textContent = String(qualified.length);
+      const { slabSummary, payouts } = computeCumulativeRoyalty(royPool["totalPv"], allMembers, tdsPct);
+
+      const stb = document.getElementById("slabTbody");
+      stb.innerHTML = "";
+      slabSummary.forEach(sl => {
+        stb.innerHTML += `<tr>
+          <td><b>Board #${sl["board"]}+ Pool</b></td>
+          <td>${sl["pct"]}%</td>
+          <td>₹${sl["poolRs"].toFixed(2)}</td>
+          <td><b>${sl["count"]}</b></td>
+          <td>₹${sl["perId"].toFixed(2)}</td>
+        </tr>`;
+      });
+
+      document.getElementById("rCount").textContent = String(payouts.length);
       const tb = document.getElementById("royTbody");
-      if (!qualified.length) {
-        tb.innerHTML = '<tr><td colspan="7">Abhi koi TR100 member Royalty Board (#1/#3/#5/#7/#9/#11) par nahi hai.</td></tr>';
+      if (!payouts.length) {
+        tb.innerHTML = '<tr><td colspan="8">Abhi koi TR100 member Royalty Pool mein nahi hai.</td></tr>';
         return;
       }
-      const grossPer = royPool["royaltyRs"] / qualified.length;
       tb.innerHTML = "";
-      qualified.forEach(m => {
-        const wf = calculatePayoutWaterfall(grossPer, tdsPct);
+      payouts.forEach(p => {
         tb.innerHTML += `<tr>
-          <td><b>${m["id"]}</b></td>
-          <td>${m["name"]}</td>
-          <td><span class="badge b-roy">#${m["currentBoard"]}</span></td>
-          <td>₹${wf["gross"].toFixed(2)}</td>
-          <td>₹${wf["adminCharge"].toFixed(2)}</td>
-          <td>₹${wf["tds"].toFixed(2)}</td>
-          <td><b>₹${wf["netPayable"].toFixed(2)}</b></td>
+          <td><b>${p["id"]}</b></td>
+          <td>${p["name"]}</td>
+          <td>#${p["board"]}</td>
+          <td><span class="badge b-roy">${p["pools"]}</span></td>
+          <td>₹${p["gross"].toFixed(2)}</td>
+          <td>₹${p["adminCharge"].toFixed(2)}</td>
+          <td>₹${p["tds"].toFixed(2)}</td>
+          <td><b>₹${p["netPayable"].toFixed(2)}</b></td>
         </tr>`;
       });
     }
@@ -467,25 +547,19 @@
 
     document.getElementById("btnShareRoy").addEventListener("click", () => {
       const tdsPct = Number(document.getElementById("rTdsPct").value || 0);
-      const qualified = allMembers.filter(m => m["planCode"] === "TR100" && ROYALTY_BOARDS.includes(m["currentBoard"]));
-      const grossPer = qualified.length ? royPool["royaltyRs"] / qualified.length : 0;
-      const wf = calculatePayoutWaterfall(grossPer, tdsPct);
+      const { slabSummary, payouts } = computeCumulativeRoyalty(royPool["totalPv"], allMembers, tdsPct);
       const lines = [
-        "*MAGICLIFES — TR100 18% ROYALTY PREVIEW*",
-        `Product PV: ${royPool["prodPv"].toFixed(2)}`,
-        `Training PV: ${royPool["trPv"].toFixed(2)}`,
-        `Ride 1% PV: ${royPool["ridePv"].toFixed(2)}`,
-        `Total Pool PV: ${royPool["totalPv"].toFixed(2)}`,
-        `*18% Royalty Pool: Rs.${royPool["royaltyRs"].toFixed(2)}*`,
-        `Qualified TR100 IDs: ${qualified.length}`,
-        `Per ID Net (after 10% Admin + ${tdsPct}% TDS): Rs.${wf["netPayable"].toFixed(2)}`,
+        "*MAGICLIFES — TR100 18% CUMULATIVE ROYALTY*",
+        `Pool PV: ${royPool["totalPv"].toFixed(2)} (Prod ${royPool["prodPv"].toFixed(2)} + Train ${royPool["trPv"].toFixed(2)} + Ride ${royPool["ridePv"].toFixed(2)})`,
+        `*Total 18% Pool: Rs.${royPool["royaltyRs"].toFixed(2)}*`,
         "---",
-        ...qualified.slice(0, 30).map(m => `${m["id"]} (${m["name"]}) B#${m["currentBoard"]} -> Rs.${wf["netPayable"].toFixed(2)}`)
+        ...slabSummary.map(sl => `B#${sl["board"]}+ (${sl["pct"]}%): Rs.${sl["poolRs"].toFixed(2)} | ${sl["count"]} IDs | Rs.${sl["perId"].toFixed(2)}/ID`),
+        "---",
+        ...payouts.slice(0, 35).map(p => `${p["id"]} (${p["name"]}) [${p["pools"]}] -> Net Rs.${p["netPayable"].toFixed(2)}`)
       ];
-      openShareBox("TR100 18% Royalty Preview", lines.join("\n"));
+      openShareBox("TR100 18% Cumulative Royalty Report", lines.join("\n"));
     });
 
-    // Wait for Auth login so Firestore loads cleanly even with Private Testing Lock
     let loadedOnce = false;
     onAuthStateChanged(auth, (user) => {
       if (user && !loadedOnce) {
