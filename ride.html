@@ -106,7 +106,7 @@
           <div><label>Drop Location *</label><input id="rDrop" placeholder="e.g. Railway Station" /></div>
         </div>
         <div id="rPreview" class="preview">Distance dalein — live fare breakdown dikhega.</div>
-        <button class="sec" id="btnBookRide">Confirm Ride Booking (Generate OTP)</button>
+        <button class="sec" id="btnBookRide">Confirm Ride Booking (Fixed OTP)</button>
         <div id="rMsg" class="msg">Customer Bill = Base Fare + 5% GST. Pilot Net = Base − 10% Admin Charge − 1% PV Reserve.</div>
       </div>
 
@@ -278,7 +278,7 @@
         `10% Admin Charge: Rs.${Number(r.adminCharge).toFixed(2)}`,
         `1% PV Reserve: ${Number(r.pvReserve).toFixed(2)} PV`,
         `Pilot Net Payout: Rs.${Number(r.netPartner).toFixed(2)}`,
-        r.status === "COMPLETED" ? `Pilot: ${r.pilotName || "-"}` : `Ride OTP: *${r.otp}*`
+        r.status === "COMPLETED" ? `Pilot: ${r.pilotName || "-"}` : `Fixed Ride OTP: *${r.otp}*`
       ].join("\n");
     }
 
@@ -298,7 +298,20 @@
       if (fare.error) return setMsg("rMsg", fare.error, "err");
 
       const rideNo = `RD-${String(Date["now"]()).slice(-6)}`;
-      const otp = String(Math.floor(1000 + Math.random() * 9000));
+      let otp = "";
+      try {
+        const uRef = doc(fdb, "users", customerMobile);
+        const uSnap = await getDoc(uRef);
+        if (uSnap.exists() && uSnap["data"]()["rideOtp"]) {
+          otp = String(uSnap["data"]()["rideOtp"]);
+        } else {
+          otp = String(Math.floor(1000 + Math.random() * 9000));
+          await setDoc(uRef, { rideOtp: otp, mobile: customerMobile, name: customerName, updatedAt: serverTimestamp() }, { merge: true });
+        }
+      } catch (_) {
+        otp = String(Math.floor(1000 + Math.random() * 9000));
+      }
+
       const rec = {
         rideNo, otp, serviceCode, serviceName: fare.service, sacCode: fare.sacCode,
         km: fare.km, pickup, drop,
@@ -310,7 +323,7 @@
       };
       try {
         await addDoc(collection(fdb, "rides"), rec);
-        setMsg("rMsg", `Ride ${rideNo} booked! OTP: ${otp} (Pilot ko batayein).`, "ok");
+        setMsg("rMsg", `Ride ${rideNo} booked! Fixed OTP: ${otp}`, "ok");
         openShareBox(`Ride Booking — ${rideNo}`, buildRideShareText(rec), customerMobile);
         document.getElementById("rPickup").value = "";
         document.getElementById("rDrop").value = "";
@@ -467,4 +480,3 @@
   </script>
 </body>
 </html>
-
