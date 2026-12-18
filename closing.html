@@ -50,7 +50,7 @@
   <header>
     <div>
       <h1>Magiclifes — Closing & Payout Engine</h1>
-      <div style="font-size:11px;opacity:.9;">Binary (Weaker ZERO) • TR100 18% Cumulative Royalty (2/2/3/3/4/4%) • 4% Self/Sponsor</div>
+      <div style="font-size:11px;opacity:.9;">Board-Isolated Parallel 1-Pair Cap • 4 Cash / 4 Upgrade • Weaker ZERO • TR100 18% Cumulative Royalty</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
@@ -83,7 +83,7 @@
     <!-- TAB 1: DAILY BINARY SESSION CLOSING -->
     <section id="tab-binary" class="tab-pane">
       <div class="card">
-        <h2>Daily Binary Session Closing (Weaker Side PV = ZERO)</h2>
+        <h2>Daily Board-Isolated Binary Closing (1 Pair/Board/Session • 4 Cash / 4 Upgrade • Weaker ZERO)</h2>
         <div class="grid2">
           <div>
             <label>Select Plan</label>
@@ -105,14 +105,14 @@
         <div id="binMsg" class="msg">Pehle "Preview Matching" dabakar verify karein, phir "Run Binary Session Closing" dabayein.</div>
         <div class="tbl-wrap" style="margin-top:10px;">
           <table>
-            <thead><tr><th>Plan ID</th><th>Name</th><th>L / R PV</th><th>Matched</th><th>Gross ₹</th><th>10% Admin</th><th>TDS ₹</th><th>Net ₹</th></tr></thead>
+            <thead><tr><th>Plan ID</th><th>Board</th><th>L / R PV</th><th>Cycle</th><th>Type</th><th>Gross ₹</th><th>Admin / TDS</th><th>Cash / Upg ₹</th></tr></thead>
             <tbody id="binTbody"><tr><td colspan="8">Preview nahi kiya gaya.</td></tr></tbody>
           </table>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: MONTHLY TR100 18% CUMULATIVE ROYALTY (2/2/3/3/4/4%) + 4% -->
+    <!-- TAB 2: MONTHLY TR100 18% CUMULATIVE ROYALTY + 4% SELF/SPONSOR -->
     <section id="tab-royalty" class="tab-pane hidden">
       <div class="card">
         <h2>Monthly Pool Summary (Live Unsettled Pool)</h2>
@@ -241,46 +241,101 @@
     });
 
     // ===== 1. DAILY BINARY SESSION CLOSING =====
+    const BOARD_PV_TIERS = {
+      CP10: [10, 20, 40, 80, 160, 320, 640, 1280, 2560, 5120, 10240],
+      TR100: [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 51200, 102400],
+      SMPL190: [190, 560, 1120, 2240, 4480, 8960, 17920, 35840, 71680, 143360, 286720]
+    };
+
+    function getMemberBoardState(m, b) {
+      const boards = m["boards"] || {};
+      const key = String(b);
+      if (boards[key]) {
+        return {
+          active: b === 1 ? true : Boolean(boards[key]["active"]),
+          leftPv: Number(boards[key]["leftPv"] || 0),
+          rightPv: Number(boards[key]["rightPv"] || 0),
+          cyclePairs: Number(boards[key]["cyclePairs"] || 0),
+          totalPairs: Number(boards[key]["totalPairs"] || 0)
+        };
+      }
+      if (b === 1) {
+        return {
+          active: true,
+          leftPv: Number(m["leftPv"] || 0),
+          rightPv: Number(m["rightPv"] || 0),
+          cyclePairs: Number(m["cyclePairs"] || 0),
+          totalPairs: Number(m["totalPairs"] || 0)
+        };
+      }
+      const curB = Number(m["currentBoard"] || 1);
+      return { active: b <= curB, leftPv: 0, rightPv: 0, cyclePairs: 0, totalPairs: 0 };
+    }
+
     async function previewBinary() {
       const planCode = document.getElementById("binPlan").value;
-      const tdsPct = Math.max(0, Number(document.getElementById("binTds").value) || 0);
+      const tdsPct = Number(document.getElementById("binTds").value || 0);
       const tb = document.getElementById("binTbody");
-      tb.innerHTML = '<tr><td colspan="8">Checking members...</td></tr>';
+      tb.innerHTML = '<tr><td colspan="8">Scanning isolated boards (#1–#11)...</td></tr>';
       binPreviewRows = [];
+      const tiers = BOARD_PV_TIERS[planCode] || BOARD_PV_TIERS["CP10"];
       try {
         const snap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", planCode), limit(300)));
         snap.forEach(s => {
           const m = s["data"]();
-          const lpv = Number(m["leftPv"] || 0);
-          const rpv = Number(m["rightPv"] || 0);
-          const matched = Math.min(lpv, rpv);
-          if (matched <= 0) return;
-          const gross = Number((matched * 0.5).toFixed(2));
-          const wf = calculatePayoutWaterfall(gross, tdsPct);
-          binPreviewRows.push({
-            id: s["id"],
-            name: m["name"] || "-",
-            pan: m["pan"] || "NA",
-            planCode,
-            lpv, rpv, matched,
-            newL: lpv > rpv ? Number((lpv - matched).toFixed(2)) : 0,
-            newR: rpv > lpv ? Number((rpv - matched).toFixed(2)) : 0,
-            gross: wf["gross"],
-            adminCharge: wf["adminCharge"],
-            tds: wf["tds"],
-            netPayable: wf["netPayable"]
-          });
+          const curBoard = Math.min(11, Math.max(1, Number(m["currentBoard"] || 1)));
+          for (let b = 1; b <= 11; b++) {
+            const st = getMemberBoardState(m, b);
+            if (!st["active"] && b > curBoard) continue;
+            const pairPv = tiers[b - 1];
+            const lpv = st["leftPv"];
+            const rpv = st["rightPv"];
+            // Strict rule: ONLY 1 pair per active board per session; power carry-forward, weaker ZERO
+            if (lpv < pairPv || rpv < pairPv) continue;
+
+            const newL = lpv >= rpv ? Number((lpv - pairPv).toFixed(2)) : 0;
+            const newR = rpv > lpv ? Number((rpv - pairPv).toFixed(2)) : 0;
+            const nextCycle = (st["cyclePairs"] % 8) + 1;
+            const isCash = nextCycle <= 4;
+            const unlockNext = (nextCycle === 8 && b < 11);
+            const gross = Number((pairPv * 0.5).toFixed(2));
+            const wf = isCash ? calculatePayoutWaterfall(gross, tdsPct) : { gross, adminCharge: 0, tds: 0, netPayable: 0 };
+
+            binPreviewRows.push({
+              id: s["id"],
+              name: m["name"] || "-",
+              pan: m["pan"] || "NA",
+              planCode,
+              board: b,
+              pairPv,
+              lpv, rpv, newL, newR,
+              nextCycle,
+              nextTotalPairs: st["totalPairs"] + 1,
+              isCash,
+              unlockNext,
+              gross,
+              adminCharge: wf["adminCharge"],
+              tds: wf["tds"],
+              netPayable: wf["netPayable"],
+              upgradeAmt: isCash ? 0 : gross
+            });
+          }
         });
         if (!binPreviewRows.length) {
-          tb.innerHTML = '<tr><td colspan="8">Koi matching PV nahi mila.</td></tr>';
-          setMsg("binMsg", `${planCode} mein abhi koi matchable pair nahi hai.`, "");
+          tb.innerHTML = '<tr><td colspan="8">Kisi active board par 1 full pair PV match nahi mila.</td></tr>';
+          setMsg("binMsg", `${planCode} mein abhi koi matchable board pair nahi hai.`, "");
           return;
         }
         tb.innerHTML = "";
         binPreviewRows.forEach(r => {
-          tb.innerHTML += `<tr><td><b>${r["id"]}</b></td><td>${r["name"]}</td><td>${r["lpv"]} / ${r["rpv"]}</td><td>${r["matched"]}</td><td>₹${r["gross"].toFixed(2)}</td><td>₹${r["adminCharge"].toFixed(2)}</td><td>₹${r["tds"].toFixed(2)}</td><td><b>₹${r["netPayable"].toFixed(2)}</b></td></tr>`;
+          const badge = r["isCash"]
+            ? `<span class="badge" style="background:#dcfce7;color:#15803d;">CASH</span>`
+            : `<span class="badge" style="background:#fef3c7;color:#b45309;">UPG${r["unlockNext"] ? "→B" + (r["board"] + 1) : ""}</span>`;
+          const payCol = r["isCash"] ? `<b>₹${r["netPayable"].toFixed(2)}</b>` : `Upg ₹${r["upgradeAmt"].toFixed(2)}`;
+          const taxCol = r["isCash"] ? `₹${r["adminCharge"].toFixed(2)} / ₹${r["tds"].toFixed(2)}` : `-`;
+          tb.innerHTML += `<tr><td><b>${r["id"]}</b><br/><span style="font-size:10px;color:var(--muted);">${r["name"]}</span></td><td><b>B#${r["board"]}</b><br/><span style="font-size:10px;">${r["pairPv"]} PV</span></td><td>${r["lpv"]} / ${r["rpv"]}</td><td>${r["nextCycle"]}/8</td><td>${badge}</td><td>₹${r["gross"].toFixed(2)}</td><td>${taxCol}</td><td>${payCol}</td></tr>`;
         });
-        setMsg("binMsg", `${binPreviewRows.length} IDs match huye. Ab "Run Binary Session Closing" daba sakte hain.`, "ok");
+        setMsg("binMsg", `${binPreviewRows.length} board-pair match huye (strictly 1 pair/board/session, weaker side ZERO).`, "ok");
       } catch (e) { setMsg("binMsg", e["message"], "err"); }
     }
     document.getElementById("btnPreviewBin").addEventListener("click", previewBinary);
@@ -289,36 +344,67 @@
       if (!binPreviewRows.length) await previewBinary();
       if (!binPreviewRows.length) return;
       const planCode = document.getElementById("binPlan").value;
-      if (!confirm(`${planCode} ke ${binPreviewRows.length} members ka binary closing run karein? Weaker side PV ZERO ho jayega.`)) return;
+      if (!confirm(`${planCode} ke ${binPreviewRows.length} board-pairs ka closing run karein? (1 pair/board, weaker side PV ZERO, 4 Cash / 4 Upgrade)`)) return;
 
       const closingNo = `BIN-${planCode}-${String(Date["now"]()).slice(-5)}`;
-      let sumGross = 0, sumAdmin = 0, sumTds = 0, sumNet = 0;
+      let sumGross = 0, sumAdmin = 0, sumTds = 0, sumNet = 0, sumUpg = 0;
+      let cashCount = 0, upgCount = 0;
       try {
         for (const r of binPreviewRows) {
-          await updateDoc(doc(fdb, "members", r["id"]), {
-            leftPv: r["newL"],
-            rightPv: r["newR"],
-            cashWallet: increment(r["netPayable"])
-          });
-          await addDoc(collection(fdb, "tds_ledger"), {
-            memberId: r["id"], pan: r["pan"], planCode,
-            sourceType: "BINARY_CLOSING", closingNo,
-            gross: r["gross"], adminCharge: r["adminCharge"], tds: r["tds"], net: r["netPayable"],
-            createdAt: serverTimestamp()
-          });
-          sumGross += r["gross"]; sumAdmin += r["adminCharge"]; sumTds += r["tds"]; sumNet += r["netPayable"];
+          const bKey = String(r["board"]);
+          const upd = {};
+          upd[`boards.${bKey}.active`] = true;
+          upd[`boards.${bKey}.leftPv`] = r["newL"];
+          upd[`boards.${bKey}.rightPv`] = r["newR"];
+          upd[`boards.${bKey}.cyclePairs`] = r["nextCycle"];
+          upd[`boards.${bKey}.totalPairs`] = r["nextTotalPairs"];
+          if (r["board"] === 1) {
+            upd["leftPv"] = r["newL"];
+            upd["rightPv"] = r["newR"];
+            upd["cyclePairs"] = r["nextCycle"];
+          }
+          if (r["unlockNext"]) {
+            const nxtKey = String(r["board"] + 1);
+            upd[`boards.${nxtKey}.active`] = true;
+            const mSnap = await getDoc(doc(fdb, "members", r["id"]));
+            const curB = mSnap.exists() ? Number(mSnap["data"]()["currentBoard"] || 1) : 1;
+            if (r["board"] + 1 > curB) upd["currentBoard"] = r["board"] + 1;
+          }
+          if (r["isCash"]) {
+            upd["cashWallet"] = increment(r["netPayable"]);
+            cashCount++;
+            sumAdmin += r["adminCharge"];
+            sumTds += r["tds"];
+            sumNet += r["netPayable"];
+            await addDoc(collection(fdb, "tds_ledger"), {
+              memberId: r["id"], pan: r["pan"], planCode,
+              sourceType: `BINARY_B${r["board"]}`, closingNo,
+              gross: r["gross"], adminCharge: r["adminCharge"], tds: r["tds"], net: r["netPayable"],
+              createdAt: serverTimestamp()
+            });
+          } else {
+            upd["upgradeWallet"] = increment(r["upgradeAmt"]);
+            upgCount++;
+            sumUpg += r["upgradeAmt"];
+          }
+          sumGross += r["gross"];
+          await updateDoc(doc(fdb, "members", r["id"]), upd);
         }
         const reportText = [
-          `*MAGICLIFES — BINARY CLOSING (${planCode})*`,
-          `Closing: ${closingNo} | Members: ${binPreviewRows.length}`,
+          `*MAGICLIFES — BOARD-ISOLATED CLOSING (${planCode})*`,
+          `Closing: ${closingNo} | Board Pairs: ${binPreviewRows.length}`,
+          `Cash Pairs (1-4): ${cashCount} | Upgrade Pairs (5-8): ${upgCount}`,
           `Gross: Rs.${sumGross.toFixed(2)} | 10% Admin: Rs.${sumAdmin.toFixed(2)} | TDS: Rs.${sumTds.toFixed(2)}`,
-          `*Total Net Credited: Rs.${sumNet.toFixed(2)}*`,
-          "Weaker side PV set to ZERO."
+          `*Cash Net Credited: Rs.${sumNet.toFixed(2)}*`,
+          `Upgrade Held: Rs.${sumUpg.toFixed(2)}`,
+          "Strict Rule: 1 Pair/Board/Session • Power Carry • Weaker ZERO."
         ].join("\n");
         await addDoc(collection(fdb, "closings"), {
-          closingNo, type: "BINARY", target: planCode, count: binPreviewRows.length,
+          closingNo, type: "BINARY_PARALLEL_BOARD_ISOLATED", target: planCode,
+          count: binPreviewRows.length, cashCount, upgCount,
           gross: Number(sumGross.toFixed(2)), adminCharge: Number(sumAdmin.toFixed(2)),
           tds: Number(sumTds.toFixed(2)), net: Number(sumNet.toFixed(2)),
+          upgradeHeld: Number(sumUpg.toFixed(2)),
           reportText, createdAtMs: Date["now"](), createdAt: serverTimestamp()
         });
         await setDoc(doc(fdb, "stats", "global"), {
@@ -326,7 +412,7 @@
           totalTds: increment(Number(sumTds.toFixed(2))),
           totalPayouts: increment(Number(sumNet.toFixed(2)))
         }, { merge: true });
-        setMsg("binMsg", `Binary Closing ${closingNo} done! Net ₹${sumNet.toFixed(2)} credited.`, "ok");
+        setMsg("binMsg", `Closing ${closingNo} done! Cash: ₹${sumNet.toFixed(2)} (${cashCount}), Upgrade: ₹${sumUpg.toFixed(2)} (${upgCount}).`, "ok");
         openShareBox(`Binary Closing — ${closingNo}`, reportText);
         binPreviewRows = [];
         document.getElementById("binTbody").innerHTML = '<tr><td colspan="8">Closing complete.</td></tr>';
