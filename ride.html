@@ -936,15 +936,9 @@
       }
     }
 
-    let rideLoadedOnce = false;
-    onAuthStateChanged(auth, (user) => {
-      if (user && !rideLoadedOnce) {
-        rideLoadedOnce = true;
-        loadRides();
-        loadActivePilots();
-        loadRideAdminPay();
-      }
-    });
+    loadRides();
+    loadActivePilots();
+    loadRideAdminPay();
   </script>
 </body>
 </html>
