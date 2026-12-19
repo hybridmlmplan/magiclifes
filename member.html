@@ -152,11 +152,14 @@
           <div class="kpi"><div class="lbl">Wallet Balance</div><div class="val" id="kWallet">₹0.00</div></div>
           <div class="kpi"><div class="lbl">My UNUSED E-PINs</div><div class="val" id="kEpins">0</div></div>
           <div class="kpi"><div class="lbl">Pending Approvals</div><div class="val" id="kPendingRef">0</div></div>
+          <div class="kpi"><div class="lbl">Left Team</div><div class="val" id="kTeamLeft">0</div></div>
+          <div class="kpi"><div class="lbl">Right Team</div><div class="val" id="kTeamRight">0</div></div>
         </div>
       </div>
 
       <nav class="tabs no-print">
         <button type="button" class="tab-btn active" data-tab="refer">Referral &amp; Approvals</button>
+        <button type="button" class="tab-btn" data-tab="team">My Team (L/R)</button>
         <button type="button" class="tab-btn" data-tab="epins">E-PIN Wallet &amp; Transfer</button>
         <button type="button" class="tab-btn" data-tab="training">Training Fee</button>
         <button type="button" class="tab-btn" data-tab="profile">Profile &amp; Password</button>
@@ -218,6 +221,34 @@
           <div class="print-bar">
             <button type="button" class="ok" id="btnConfirmApproveRef" style="width:auto;padding:9px 16px;">Approve &amp; Create ID</button>
             <button type="button" class="danger" id="btnCancelEditRef" style="width:auto;padding:9px 14px;">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: MY TEAM (LEFT / RIGHT) -->
+      <section id="tab-team" class="mtab hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h2 style="margin:0;">My Team Summary (Left &amp; Right)</h2>
+            <button type="button" class="inline sec no-print" id="btnReloadTeam">Refresh</button>
+          </div>
+          <div class="kpis" style="margin-top:10px;">
+            <div class="kpi"><div class="lbl">Left Team (Total)</div><div class="val" id="tmLeftCount">0</div></div>
+            <div class="kpi"><div class="lbl">Right Team (Total)</div><div class="val" id="tmRightCount">0</div></div>
+            <div class="kpi"><div class="lbl">Left Direct / Sponsor</div><div class="val" id="tmLeftDir">0</div></div>
+            <div class="kpi"><div class="lbl">Right Direct / Sponsor</div><div class="val" id="tmRightDir">0</div></div>
+            <div class="kpi"><div class="lbl">Left PV (Carry)</div><div class="val" id="tmLeftPv">0</div></div>
+            <div class="kpi"><div class="lbl">Right PV (Carry)</div><div class="val" id="tmRightPv">0</div></div>
+          </div>
+          <div id="teamMsg" class="msg">Plan-wise binary placement tree se count calculate hota hai (same plan only).</div>
+        </div>
+        <div class="card">
+          <h2>My Direct Sponsored Members (Left / Right)</h2>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Member ID</th><th>Name</th><th>Side</th><th>Board</th><th>Mobile</th></tr></thead>
+              <tbody id="teamTbody"><tr><td colspan="5">Loading...</td></tr></tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -635,6 +666,7 @@
         document.querySelectorAll(".mtab").forEach(s => s.classList.add("hidden"));
         document.getElementById("tab-" + t).classList.remove("hidden");
         if (t === "refer") loadPendingRefs();
+        if (t === "team") loadMyTeam();
         if (t === "epins") loadMyEpins();
         if (t === "tds") loadMyTds();
       });
@@ -677,6 +709,7 @@
 
       loadAdminPayment();
       loadPendingRefs();
+      loadMyTeam();
       loadMyEpins();
       loadMyTds();
     }
@@ -708,6 +741,89 @@
       ];
       openShareBox(`Member Card — ${m["displayId"]}`, lines.join("\n"), m["mobile"]);
     });
+
+    // My Team (Left / Right Count & Direct List)
+    async function loadMyTeam() {
+      if (!currentMember) return;
+      const myId = currentMember["displayId"];
+      const planCode = currentMember["planCode"];
+      const tb = document.getElementById("teamTbody");
+      try {
+        const snap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", planCode), limit(1000)));
+        const byParent = {};
+        const directs = [];
+        let dirLeft = 0, dirRight = 0;
+        let myLeftPv = Number(currentMember["leftPv"] || 0);
+        let myRightPv = Number(currentMember["rightPv"] || 0);
+
+        snap.forEach(s => {
+          const d = s["data"]();
+          const mid = String(d["displayId"] || s["id"]).toUpperCase();
+          if (mid === myId) {
+            myLeftPv = Number(d["leftPv"] || d["totalLeftPv"] || myLeftPv);
+            myRightPv = Number(d["rightPv"] || d["totalRightPv"] || myRightPv);
+            return;
+          }
+          const pid = String(d["parentId"] || "").toUpperCase();
+          const sp = String(d["sponsorId"] || "").toUpperCase();
+          const side = d["placement"] === "RIGHT" ? "RIGHT" : "LEFT";
+          if (pid) {
+            if (!byParent[pid]) byParent[pid] = [];
+            byParent[pid].push({ id: mid, side });
+          }
+          if (sp === myId) {
+            directs.push({ id: mid, name: d["name"] || "-", side, board: d["currentBoard"] || 1, mobile: d["mobile"] || "-" });
+            if (side === "RIGHT") dirRight++; else dirLeft++;
+          }
+        });
+
+        function countSubtree(rootIds) {
+          const seen = new Set();
+          const stack = [...rootIds];
+          while (stack.length) {
+            const cur = stack.pop();
+            if (!cur || seen.has(cur)) continue;
+            seen.add(cur);
+            const kids = byParent[cur] || [];
+            kids.forEach(k => { if (!seen.has(k["id"])) stack.push(k["id"]); });
+          }
+          return seen.size;
+        }
+
+        const topKids = byParent[myId] || [];
+        const leftRoots = topKids.filter(k => k["side"] === "LEFT").map(k => k["id"]);
+        const rightRoots = topKids.filter(k => k["side"] === "RIGHT").map(k => k["id"]);
+        const totalLeft = countSubtree(leftRoots);
+        const totalRight = countSubtree(rightRoots);
+
+        document.getElementById("kTeamLeft").textContent = String(totalLeft);
+        document.getElementById("kTeamRight").textContent = String(totalRight);
+        document.getElementById("tmLeftCount").textContent = String(totalLeft);
+        document.getElementById("tmRightCount").textContent = String(totalRight);
+        document.getElementById("tmLeftDir").textContent = String(dirLeft);
+        document.getElementById("tmRightDir").textContent = String(dirRight);
+        document.getElementById("tmLeftPv").textContent = String(myLeftPv);
+        document.getElementById("tmRightPv").textContent = String(myRightPv);
+
+        if (!directs.length) {
+          tb.innerHTML = '<tr><td colspan="5">Abhi aapki direct team mein koi member nahi hai.</td></tr>';
+          return;
+        }
+        directs.sort((a, b) => a["side"].localeCompare(b["side"]));
+        tb.innerHTML = directs.map(x => `
+          <tr>
+            <td style="font-family:monospace;font-weight:700;">${x["id"]}</td>
+            <td>${x["name"]}</td>
+            <td><span class="badge ${x["side"] === "RIGHT" ? "PENDING" : "APPROVED"}">${x["side"]}</span></td>
+            <td>B${x["board"]}</td>
+            <td>${x["mobile"] !== "-" ? `<a href="tel:${x["mobile"]}" style="color:#0284c7;font-weight:600;">${x["mobile"]}</a>` : "-"}</td>
+          </tr>
+        `).join("");
+      } catch (e) {
+        tb.innerHTML = `<tr><td colspan="5">Error: ${e["message"]}</td></tr>`;
+      }
+    }
+    document.getElementById("btnReloadTeam").addEventListener("click", loadMyTeam);
 
     // Pending Referral Approvals
     async function loadPendingRefs() {
