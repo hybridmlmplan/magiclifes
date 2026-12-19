@@ -57,6 +57,16 @@
       body { background:#fff; }
       .card { box-shadow:none; border:1px solid #ccc; }
     }
+    .msess-bar { background:linear-gradient(135deg,#0f172a,#0f4c81); color:#fff; border-radius:12px; padding:10px 12px; margin-bottom:12px; }
+    .msess-head { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:7px; font-size:11px; font-weight:800; letter-spacing:.03em; color:#e0f2fe; text-transform:uppercase; }
+    .msess-pill { font-size:10px; font-weight:700; padding:2px 8px; border-radius:999px; background:rgba(34,197,94,.22); color:#bbf7d0; border:1px solid rgba(34,197,94,.4); }
+    .msess-pill.closed { background:rgba(220,38,38,.28); color:#fecaca; border-color:rgba(248,113,113,.5); }
+    .msess-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+    @media (min-width:600px) { .msess-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+    .msess-box { background:rgba(255,255,255,.1); border-radius:8px; padding:6px 8px; }
+    .msess-lbl { font-size:9.5px; color:#cbd5e1; text-transform:uppercase; }
+    .msess-val { font-size:13px; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; }
+    .msess-val.hi { color:#5eead4; }
   </style>
 </head>
 <body>
@@ -69,6 +79,20 @@
   </header>
 
   <main class="container">
+    <!-- LIVE IST SESSION CLOCK (6 AM - 9 PM OPEN • 9 PM - 6 AM JOINING LOCKED) -->
+    <div id="memberSessionBar" class="msess-bar" aria-live="polite">
+      <div class="msess-head">
+        <span>Live Session Status (IST)</span>
+        <span id="msPill" class="msess-pill">JOINING OPEN</span>
+      </div>
+      <div class="msess-grid">
+        <div class="msess-box"><div class="msess-lbl">Abhi ka Time</div><div id="msNow" class="msess-val">--:--:--</div></div>
+        <div class="msess-box"><div class="msess-lbl">Session No.</div><div id="msNo" class="msess-val hi">--</div></div>
+        <div class="msess-box"><div class="msess-lbl">Next Closing</div><div id="msNext" class="msess-val">--:--</div></div>
+        <div class="msess-box"><div class="msess-lbl">Baki Time</div><div id="msCd" class="msess-val hi">--:--</div></div>
+      </div>
+    </div>
+
     <!-- PORTAL MODE / 9 PM AUTO-CLOSE BANNER -->
     <div id="portalModeBanner" class="card hidden" style="background:#fef2f2;border:1px solid #fecaca;border-left:5px solid #dc2626;color:#991b1b;margin-bottom:12px;">
       <strong id="portalModeTitle" style="display:block;font-size:14px;">Portal Session Closed</strong>
@@ -438,6 +462,7 @@
     let editingRefData = null;
     let currentShareText = "";
     let currentSharePhone = "";
+    let livePortalMode = "AUTO_9PM";
 
     function setMsg(id, txt, cls = "ok") {
       const el = document.getElementById(id);
@@ -543,10 +568,10 @@
         closed = true;
         t = "Portal Maintenance (CLOSED)";
         d = "Admin ne portal temporarily band kiya hai. Kripya kuch der baad try karein.";
-      } else if (mode === "AUTO_9PM" && (istHour >= 21 || istHour < 6)) {
+      } else if (mode !== "OPEN_24X7" && (istHour >= 21 || istHour < 6)) {
         closed = true;
-        t = "Daily 9 PM Session Closing Active";
-        d = "Portal rozana subah 6:00 AM se raat 9:00 PM IST tak khula rehta hai. Abhi nayi requests locked hain.";
+        t = "Joining Band (9:00 PM – 6:00 AM IST)";
+        d = "Session time 6:00 AM – 9:00 PM IST hai. 9:00 PM ke baad nayi Joining / E-PIN / Training band hain — subah 6:00 AM par khulengi. (Admin 24 hr closing kar sakta hai.)";
       }
 
       if (closed) {
@@ -565,7 +590,7 @@
     }
 
     async function loadAdminPayment() {
-      let mode = "OPEN";
+      let mode = "AUTO_9PM";
       try {
         const snap = await getDoc(doc(fdb, "settings", "portal"));
         if (snap.exists()) {
@@ -573,7 +598,8 @@
           if (data["paymentDetails"]) {
             adminPayCache = Object.assign({}, DEFAULT_PAY, data["paymentDetails"]);
           }
-          mode = data["mode"] || "OPEN";
+          mode = data["mode"] || "AUTO_9PM";
+          livePortalMode = mode;
         }
       } catch (e) { console.error(e); }
       renderAdminPayBoxes();
@@ -1246,7 +1272,7 @@
     document.getElementById("btnCalcPts").addEventListener("click", renderPointsCalc);
     document.getElementById("btnSharePtsCalc").addEventListener("click", () => {
       const principal = Math.max(0, Number(document.getElementById("calcPts").value) || 0);
-      const maxY = Math.min(40, Math.max(1, Math.round(Number(yEl.value) || 40)));
+      const maxY = Math.min(40, Math.max(1, Math.round(Number(document.getElementById("calcYears").value) || 40)));
       const milestones = [1, 3, 5, 10, 15, 20, 25, 30, 35, 40].filter(y => y <= maxY);
       if (!milestones.includes(maxY)) milestones.push(maxY);
       const lines = [
@@ -1259,6 +1285,49 @@
       ];
       openShareBox("40-Year Points Projection", lines.join("\n"));
     });
+
+    // Live IST Session Clock (6 AM - 9 PM OPEN • 9 PM - 6 AM JOINING LOCKED)
+    function mPad2(n) { return String(n).padStart(2, "0"); }
+    function mFmt12(hh, mm, ss) {
+      const ap = hh >= 12 ? "PM" : "AM";
+      const h12 = hh % 12 || 12;
+      return ss != null ? `${mPad2(h12)}:${mPad2(mm)}:${mPad2(ss)} ${ap}` : `${mPad2(h12)}:${mPad2(mm)} ${ap}`;
+    }
+    function updateMemberSessionBar() {
+      const nowUtcMs = Date["now"]() + (new Date().getTimezoneOffset() * 60000);
+      const ist = new Date(nowUtcMs + (5.5 * 3600000));
+      const hh = ist.getHours(), mm = ist.getMinutes(), ss = ist.getSeconds();
+      const totalSec = hh * 3600 + mm * 60 + ss;
+      const startSec = 6 * 3600, endSec = 21 * 3600;
+      const nowEl = document.getElementById("msNow");
+      const noEl = document.getElementById("msNo");
+      const nextEl = document.getElementById("msNext");
+      const cdEl = document.getElementById("msCd");
+      const pillEl = document.getElementById("msPill");
+      if (!nowEl) return;
+
+      nowEl.textContent = mFmt12(hh, mm, ss);
+      if (totalSec >= startSec && totalSec < endSec) {
+        const slotIdx = Math.floor((totalSec - startSec) / 600);
+        const nextEnd = startSec + (slotIdx + 1) * 600;
+        const rem = Math.max(0, nextEnd - totalSec);
+        noEl.textContent = `#${slotIdx + 1} / 90`;
+        nextEl.textContent = mFmt12(Math.floor(nextEnd / 3600), Math.floor((nextEnd % 3600) / 60));
+        cdEl.textContent = `${mPad2(Math.floor(rem / 60))}:${mPad2(rem % 60)}`;
+        pillEl.textContent = "JOINING OPEN";
+        pillEl.className = "msess-pill";
+      } else {
+        const secToOpen = totalSec < startSec ? (startSec - totalSec) : ((24 * 3600 - totalSec) + startSec);
+        noEl.textContent = "Closed (Next #1)";
+        nextEl.textContent = "06:00 AM IST";
+        cdEl.textContent = `${mPad2(Math.floor(secToOpen / 3600))}:${mPad2(Math.floor((secToOpen % 3600) / 60))}:${mPad2(secToOpen % 60)}`;
+        pillEl.textContent = "JOINING BAND (9 PM)";
+        pillEl.className = "msess-pill closed";
+      }
+      applyPortalMode(livePortalMode);
+    }
+    updateMemberSessionBar();
+    setInterval(updateMemberSessionBar, 1000);
 
     loadAdminPayment();
     onAuthStateChanged(auth, (user) => {
