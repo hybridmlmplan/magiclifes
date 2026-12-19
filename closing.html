@@ -82,6 +82,20 @@
 
     <!-- TAB 1: DAILY BINARY SESSION CLOSING -->
     <section id="tab-binary" class="tab-pane">
+      <div class="card" style="border-left:5px solid var(--primary);">
+        <h2 style="margin-bottom:6px;">Closing Mode Control (Kabhi Bhi Switch Karein)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="inline ok" id="btnModeAuto" style="flex:1;min-width:170px;padding:10px 12px;font-size:13px;">&#9201; Auto Closing (6 AM–9 PM • 10 Min)</button>
+          <button type="button" class="inline" id="btnModeManual" style="flex:1;min-width:170px;padding:10px 12px;font-size:13px;background:#334155;">&#9995; Admin Closing (Manual)</button>
+        </div>
+        <div id="autoClosingBar" class="msg" style="margin-top:8px;">
+          <b>Mode:</b> Loading...
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px;">
+          Auto Closing active hone par <b>6:00 AM se 9:00 PM IST</b> tak har <b>10 minutes</b> par <b>CP10, TR100, SMPL190</b> ki board-isolated closing chalegi (Firestore lock se double closing nahi hogi). Free browser mode mein kam se kam 1 Admin tab khula rakhein.
+        </div>
+      </div>
+
       <div class="card">
         <h2>Daily Board-Isolated Binary Closing (1 Pair/Board/Session • 4 Cash / 4 Upgrade • Weaker ZERO)</h2>
         <div class="grid2">
@@ -174,7 +188,7 @@
     import { app, auth, onAuthStateChanged, PORTAL_CONFIG, calculatePayoutWaterfall } from "./config.js";
     import {
       getFirestore, collection, doc, setDoc, updateDoc, addDoc, getDoc,
-      query, where, orderBy, limit, getDocs, increment, serverTimestamp
+      query, where, orderBy, limit, getDocs, increment, serverTimestamp, runTransaction
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const fdb = getFirestore(app);
@@ -272,55 +286,128 @@
       return { active: b <= curB, leftPv: 0, rightPv: 0, cyclePairs: 0, totalPairs: 0 };
     }
 
+    async function computeBinaryRows(planCode, tdsPct) {
+      const tiers = BOARD_PV_TIERS[planCode] || BOARD_PV_TIERS["CP10"];
+      const rows = [];
+      const snap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", planCode), limit(300)));
+      snap.forEach(s => {
+        const m = s["data"]();
+        const curBoard = Math.min(11, Math.max(1, Number(m["currentBoard"] || 1)));
+        for (let b = 1; b <= 11; b++) {
+          const st = getMemberBoardState(m, b);
+          if (!st["active"] && b > curBoard) continue;
+          const pairPv = tiers[b - 1];
+          const lpv = st["leftPv"];
+          const rpv = st["rightPv"];
+          // Strict rule: ONLY 1 pair per active board per session; power carry-forward, weaker ZERO
+          if (lpv < pairPv || rpv < pairPv) continue;
+
+          const newL = lpv >= rpv ? Number((lpv - pairPv).toFixed(2)) : 0;
+          const newR = rpv > lpv ? Number((rpv - pairPv).toFixed(2)) : 0;
+          const nextCycle = (st["cyclePairs"] % 8) + 1;
+          const isCash = nextCycle <= 4;
+          const unlockNext = (nextCycle === 8 && b < 11);
+          const gross = Number((pairPv * 0.5).toFixed(2));
+          const wf = isCash ? calculatePayoutWaterfall(gross, tdsPct) : { gross, adminCharge: 0, tds: 0, netPayable: 0 };
+
+          rows.push({
+            id: s["id"],
+            name: m["name"] || "-",
+            pan: m["pan"] || "NA",
+            planCode,
+            board: b,
+            pairPv,
+            lpv, rpv, newL, newR,
+            nextCycle,
+            nextTotalPairs: st["totalPairs"] + 1,
+            isCash,
+            unlockNext,
+            gross,
+            adminCharge: wf["adminCharge"],
+            tds: wf["tds"],
+            netPayable: wf["netPayable"],
+            upgradeAmt: isCash ? 0 : gross
+          });
+        }
+      });
+      return rows;
+    }
+
+    async function executeBinaryRows(planCode, rows, closingNo, closingType = "BINARY_PARALLEL_BOARD_ISOLATED") {
+      let sumGross = 0, sumAdmin = 0, sumTds = 0, sumNet = 0, sumUpg = 0;
+      let cashCount = 0, upgCount = 0;
+      for (const r of rows) {
+        const bKey = String(r["board"]);
+        const upd = {};
+        upd[`boards.${bKey}.active`] = true;
+        upd[`boards.${bKey}.leftPv`] = r["newL"];
+        upd[`boards.${bKey}.rightPv`] = r["newR"];
+        upd[`boards.${bKey}.cyclePairs`] = r["nextCycle"];
+        upd[`boards.${bKey}.totalPairs`] = r["nextTotalPairs"];
+        if (r["board"] === 1) {
+          upd["leftPv"] = r["newL"];
+          upd["rightPv"] = r["newR"];
+          upd["cyclePairs"] = r["nextCycle"];
+        }
+        if (r["unlockNext"]) {
+          const nxtKey = String(r["board"] + 1);
+          upd[`boards.${nxtKey}.active`] = true;
+          const mSnap = await getDoc(doc(fdb, "members", r["id"]));
+          const curB = mSnap.exists() ? Number(mSnap["data"]()["currentBoard"] || 1) : 1;
+          if (r["board"] + 1 > curB) upd["currentBoard"] = r["board"] + 1;
+        }
+        if (r["isCash"]) {
+          upd["cashWallet"] = increment(r["netPayable"]);
+          cashCount++;
+          sumAdmin += r["adminCharge"];
+          sumTds += r["tds"];
+          sumNet += r["netPayable"];
+          await addDoc(collection(fdb, "tds_ledger"), {
+            memberId: r["id"], pan: r["pan"], planCode,
+            sourceType: `BINARY_B${r["board"]}`, closingNo,
+            gross: r["gross"], adminCharge: r["adminCharge"], tds: r["tds"], net: r["netPayable"],
+            createdAt: serverTimestamp()
+          });
+        } else {
+          upd["upgradeWallet"] = increment(r["upgradeAmt"]);
+          upgCount++;
+          sumUpg += r["upgradeAmt"];
+        }
+        sumGross += r["gross"];
+        await updateDoc(doc(fdb, "members", r["id"]), upd);
+      }
+      const reportText = [
+        `*MAGICLIFES — BOARD-ISOLATED CLOSING (${planCode})*`,
+        `Closing: ${closingNo} | Board Pairs: ${rows.length}`,
+        `Cash Pairs (1-4): ${cashCount} | Upgrade Pairs (5-8): ${upgCount}`,
+        `Gross: Rs.${sumGross.toFixed(2)} | 10% Admin: Rs.${sumAdmin.toFixed(2)} | TDS: Rs.${sumTds.toFixed(2)}`,
+        `*Cash Net Credited: Rs.${sumNet.toFixed(2)}*`,
+        `Upgrade Held: Rs.${sumUpg.toFixed(2)}`,
+        "Strict Rule: 1 Pair/Board/Session • Power Carry • Weaker ZERO."
+      ].join("\n");
+      await addDoc(collection(fdb, "closings"), {
+        closingNo, type: closingType, target: planCode,
+        count: rows.length, cashCount, upgCount,
+        gross: Number(sumGross.toFixed(2)), adminCharge: Number(sumAdmin.toFixed(2)),
+        tds: Number(sumTds.toFixed(2)), net: Number(sumNet.toFixed(2)),
+        upgradeHeld: Number(sumUpg.toFixed(2)),
+        reportText, createdAtMs: Date["now"](), createdAt: serverTimestamp()
+      });
+      await setDoc(doc(fdb, "stats", "global"), {
+        totalAdminCharge: increment(Number(sumAdmin.toFixed(2))),
+        totalTds: increment(Number(sumTds.toFixed(2))),
+        totalPayouts: increment(Number(sumNet.toFixed(2)))
+      }, { merge: true });
+      return { closingNo, count: rows.length, cashCount, upgCount, sumGross, sumAdmin, sumTds, sumNet, sumUpg, reportText };
+    }
+
     async function previewBinary() {
       const planCode = document.getElementById("binPlan").value;
       const tdsPct = Number(document.getElementById("binTds").value || 0);
       const tb = document.getElementById("binTbody");
       tb.innerHTML = '<tr><td colspan="8">Scanning isolated boards (#1–#11)...</td></tr>';
-      binPreviewRows = [];
-      const tiers = BOARD_PV_TIERS[planCode] || BOARD_PV_TIERS["CP10"];
       try {
-        const snap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", planCode), limit(300)));
-        snap.forEach(s => {
-          const m = s["data"]();
-          const curBoard = Math.min(11, Math.max(1, Number(m["currentBoard"] || 1)));
-          for (let b = 1; b <= 11; b++) {
-            const st = getMemberBoardState(m, b);
-            if (!st["active"] && b > curBoard) continue;
-            const pairPv = tiers[b - 1];
-            const lpv = st["leftPv"];
-            const rpv = st["rightPv"];
-            // Strict rule: ONLY 1 pair per active board per session; power carry-forward, weaker ZERO
-            if (lpv < pairPv || rpv < pairPv) continue;
-
-            const newL = lpv >= rpv ? Number((lpv - pairPv).toFixed(2)) : 0;
-            const newR = rpv > lpv ? Number((rpv - pairPv).toFixed(2)) : 0;
-            const nextCycle = (st["cyclePairs"] % 8) + 1;
-            const isCash = nextCycle <= 4;
-            const unlockNext = (nextCycle === 8 && b < 11);
-            const gross = Number((pairPv * 0.5).toFixed(2));
-            const wf = isCash ? calculatePayoutWaterfall(gross, tdsPct) : { gross, adminCharge: 0, tds: 0, netPayable: 0 };
-
-            binPreviewRows.push({
-              id: s["id"],
-              name: m["name"] || "-",
-              pan: m["pan"] || "NA",
-              planCode,
-              board: b,
-              pairPv,
-              lpv, rpv, newL, newR,
-              nextCycle,
-              nextTotalPairs: st["totalPairs"] + 1,
-              isCash,
-              unlockNext,
-              gross,
-              adminCharge: wf["adminCharge"],
-              tds: wf["tds"],
-              netPayable: wf["netPayable"],
-              upgradeAmt: isCash ? 0 : gross
-            });
-          }
-        });
+        binPreviewRows = await computeBinaryRows(planCode, tdsPct);
         if (!binPreviewRows.length) {
           tb.innerHTML = '<tr><td colspan="8">Kisi active board par 1 full pair PV match nahi mila.</td></tr>';
           setMsg("binMsg", `${planCode} mein abhi koi matchable board pair nahi hai.`, "");
@@ -344,79 +431,165 @@
       if (!binPreviewRows.length) await previewBinary();
       if (!binPreviewRows.length) return;
       const planCode = document.getElementById("binPlan").value;
-      if (!confirm(`${planCode} ke ${binPreviewRows.length} board-pairs ka closing run karein? (1 pair/board, weaker side PV ZERO, 4 Cash / 4 Upgrade)`)) return;
+      if (!confirm(`${planCode} ke ${binPreviewRows.length} board-pairs ka ADMIN manual closing run karein? (1 pair/board, weaker side PV ZERO, 4 Cash / 4 Upgrade)`)) return;
 
       const closingNo = `BIN-${planCode}-${String(Date["now"]()).slice(-5)}`;
-      let sumGross = 0, sumAdmin = 0, sumTds = 0, sumNet = 0, sumUpg = 0;
-      let cashCount = 0, upgCount = 0;
       try {
-        for (const r of binPreviewRows) {
-          const bKey = String(r["board"]);
-          const upd = {};
-          upd[`boards.${bKey}.active`] = true;
-          upd[`boards.${bKey}.leftPv`] = r["newL"];
-          upd[`boards.${bKey}.rightPv`] = r["newR"];
-          upd[`boards.${bKey}.cyclePairs`] = r["nextCycle"];
-          upd[`boards.${bKey}.totalPairs`] = r["nextTotalPairs"];
-          if (r["board"] === 1) {
-            upd["leftPv"] = r["newL"];
-            upd["rightPv"] = r["newR"];
-            upd["cyclePairs"] = r["nextCycle"];
-          }
-          if (r["unlockNext"]) {
-            const nxtKey = String(r["board"] + 1);
-            upd[`boards.${nxtKey}.active`] = true;
-            const mSnap = await getDoc(doc(fdb, "members", r["id"]));
-            const curB = mSnap.exists() ? Number(mSnap["data"]()["currentBoard"] || 1) : 1;
-            if (r["board"] + 1 > curB) upd["currentBoard"] = r["board"] + 1;
-          }
-          if (r["isCash"]) {
-            upd["cashWallet"] = increment(r["netPayable"]);
-            cashCount++;
-            sumAdmin += r["adminCharge"];
-            sumTds += r["tds"];
-            sumNet += r["netPayable"];
-            await addDoc(collection(fdb, "tds_ledger"), {
-              memberId: r["id"], pan: r["pan"], planCode,
-              sourceType: `BINARY_B${r["board"]}`, closingNo,
-              gross: r["gross"], adminCharge: r["adminCharge"], tds: r["tds"], net: r["netPayable"],
-              createdAt: serverTimestamp()
-            });
-          } else {
-            upd["upgradeWallet"] = increment(r["upgradeAmt"]);
-            upgCount++;
-            sumUpg += r["upgradeAmt"];
-          }
-          sumGross += r["gross"];
-          await updateDoc(doc(fdb, "members", r["id"]), upd);
-        }
-        const reportText = [
-          `*MAGICLIFES — BOARD-ISOLATED CLOSING (${planCode})*`,
-          `Closing: ${closingNo} | Board Pairs: ${binPreviewRows.length}`,
-          `Cash Pairs (1-4): ${cashCount} | Upgrade Pairs (5-8): ${upgCount}`,
-          `Gross: Rs.${sumGross.toFixed(2)} | 10% Admin: Rs.${sumAdmin.toFixed(2)} | TDS: Rs.${sumTds.toFixed(2)}`,
-          `*Cash Net Credited: Rs.${sumNet.toFixed(2)}*`,
-          `Upgrade Held: Rs.${sumUpg.toFixed(2)}`,
-          "Strict Rule: 1 Pair/Board/Session • Power Carry • Weaker ZERO."
-        ].join("\n");
-        await addDoc(collection(fdb, "closings"), {
-          closingNo, type: "BINARY_PARALLEL_BOARD_ISOLATED", target: planCode,
-          count: binPreviewRows.length, cashCount, upgCount,
-          gross: Number(sumGross.toFixed(2)), adminCharge: Number(sumAdmin.toFixed(2)),
-          tds: Number(sumTds.toFixed(2)), net: Number(sumNet.toFixed(2)),
-          upgradeHeld: Number(sumUpg.toFixed(2)),
-          reportText, createdAtMs: Date["now"](), createdAt: serverTimestamp()
-        });
-        await setDoc(doc(fdb, "stats", "global"), {
-          totalAdminCharge: increment(Number(sumAdmin.toFixed(2))),
-          totalTds: increment(Number(sumTds.toFixed(2))),
-          totalPayouts: increment(Number(sumNet.toFixed(2)))
-        }, { merge: true });
-        setMsg("binMsg", `Closing ${closingNo} done! Cash: ₹${sumNet.toFixed(2)} (${cashCount}), Upgrade: ₹${sumUpg.toFixed(2)} (${upgCount}).`, "ok");
-        openShareBox(`Binary Closing — ${closingNo}`, reportText);
+        const res = await executeBinaryRows(planCode, binPreviewRows, closingNo, "BINARY_PARALLEL_BOARD_ISOLATED");
+        setMsg("binMsg", `Admin Closing ${res.closingNo} done! Cash: ₹${res.sumNet.toFixed(2)} (${res.cashCount}), Upgrade: ₹${res.sumUpg.toFixed(2)} (${res.upgCount}).`, "ok");
+        openShareBox(`Binary Closing — ${res.closingNo}`, res.reportText);
         binPreviewRows = [];
         document.getElementById("binTbody").innerHTML = '<tr><td colspan="8">Closing complete.</td></tr>';
       } catch (e) { setMsg("binMsg", e["message"], "err"); }
+    });
+
+    // ===== 1B. TWO-MODE CONTROLLER: AUTO CLOSING (6 AM–9 PM IST, EVERY 10 MIN) vs ADMIN CLOSING (MANUAL) =====
+    let closingMode = "MANUAL"; // "AUTO_10MIN" | "MANUAL"
+    let lastAutoSlotKey = "";
+    let autoRunBusy = false;
+    let autoTicker = null;
+
+    function getIstNow() {
+      const utcMs = Date["now"]() + (new Date().getTimezoneOffset() * 60000);
+      return new Date(utcMs + (5.5 * 3600000));
+    }
+    function pad2(n) { return String(n).padStart(2, "0"); }
+    function getIstSlotInfo(d) {
+      const y = d.getFullYear();
+      const mo = pad2(d.getMonth() + 1);
+      const da = pad2(d.getDate());
+      const hh = d.getHours();
+      const mm = d.getMinutes();
+      const slotMin = Math.floor(mm / 10) * 10;
+      const inWindow = (hh >= 6 && (hh < 21 || (hh === 21 && mm === 0)));
+      const slotKey = `AUTO-${y}${mo}${da}-${pad2(hh)}${pad2(slotMin)}`;
+      const secInSlot = ((mm - slotMin) * 60) + d.getSeconds();
+      const secToNext = Math.max(0, 600 - secInSlot);
+      return { inWindow, slotKey, hh, mm, secToNext };
+    }
+    function paintClosingModeUi() {
+      const btnA = document.getElementById("btnModeAuto");
+      const btnM = document.getElementById("btnModeManual");
+      const bar = document.getElementById("autoClosingBar");
+      if (!btnA || !btnM || !bar) return;
+
+      if (closingMode === "AUTO_10MIN") {
+        btnA.style.outline = "3px solid #166534";
+        btnA.style.opacity = "1";
+        btnM.style.outline = "none";
+        btnM.style.opacity = "0.75";
+        const info = getIstSlotInfo(getIstNow());
+        const cMin = pad2(Math.floor(info.secToNext / 60));
+        const cSec = pad2(info.secToNext % 60);
+        const winTxt = info.inWindow
+          ? `ACTIVE (Next slot in ${cMin}:${cSec})`
+          : "WAITING (Window: 6:00 AM – 9:00 PM IST)";
+        bar.className = "msg ok";
+        bar.textContent = `Mode: AUTO CLOSING (10 Min Rule) • ${winTxt} • Last Slot: ${lastAutoSlotKey || "None"}`;
+      } else {
+        btnM.style.outline = "3px solid #0f4c81";
+        btnM.style.opacity = "1";
+        btnA.style.outline = "none";
+        btnA.style.opacity = "0.75";
+        bar.className = "msg";
+        bar.textContent = `Mode: ADMIN CLOSING (Manual) • Auto timer paused. Niche "Run Binary Session Closing" button se kabhi bhi manual closing karein.`;
+      }
+    }
+
+    async function runAutoClosingTick() {
+      if (closingMode !== "AUTO_10MIN" || autoRunBusy) return;
+      const info = getIstSlotInfo(getIstNow());
+      paintClosingModeUi();
+      if (!info.inWindow) return;
+      if (info.slotKey === lastAutoSlotKey) return;
+
+      autoRunBusy = true;
+      try {
+        // Atomic Firestore lock so 2 open Admin tabs NEVER double-close the same 10-min slot
+        const lockRef = doc(fdb, "settings", "closingLock");
+        const acquired = await runTransaction(fdb, async (tx) => {
+          const snap = await tx.get(lockRef);
+          const cur = snap.exists() ? (snap["data"]()["lastSlotKey"] || "") : "";
+          if (cur === info.slotKey) return false;
+          tx.set(lockRef, { lastSlotKey: info.slotKey, updatedAtMs: Date["now"](), updatedAt: serverTimestamp() }, { merge: true });
+          return true;
+        });
+        lastAutoSlotKey = info.slotKey;
+        if (!acquired) {
+          paintClosingModeUi();
+          return;
+        }
+
+        const tdsPct = Number(document.getElementById("binTds").value || 5);
+        const plans = ["CP10", "TR100", "SMPL190"];
+        let totalPairs = 0;
+        const summary = [];
+        for (const pCode of plans) {
+          const rows = await computeBinaryRows(pCode, tdsPct);
+          if (!rows.length) continue;
+          const closingNo = `${info.slotKey}-${pCode}`;
+          const res = await executeBinaryRows(pCode, rows, closingNo, "AUTO_10MIN_BINARY");
+          totalPairs += res.count;
+          summary.push(`${pCode}:${res.count}`);
+        }
+        setMsg("binMsg", totalPairs > 0
+          ? `Auto Closing (${info.slotKey}) complete! Matched pairs: ${summary.join(", ")}`
+          : `Auto Closing (${info.slotKey}): Koi matchable pair nahi mila (skipped).`, "ok");
+        paintClosingModeUi();
+      } catch (e) {
+        setMsg("binMsg", "Auto Closing error: " + e["message"], "err");
+      } finally {
+        autoRunBusy = false;
+      }
+    }
+
+    function ensureAutoTicker() {
+      if (autoTicker) return;
+      autoTicker = setInterval(() => {
+        if (closingMode === "AUTO_10MIN") runAutoClosingTick();
+      }, 5000);
+    }
+
+    async function setClosingMode(nextMode) {
+      closingMode = nextMode;
+      try {
+        await setDoc(doc(fdb, "settings", "portal"), { closingMode, updatedAt: serverTimestamp() }, { merge: true });
+      } catch (e) {
+        setMsg("binMsg", "Mode save error: " + e["message"], "err");
+      }
+      paintClosingModeUi();
+      if (closingMode === "AUTO_10MIN") {
+        ensureAutoTicker();
+        setMsg("binMsg", "Auto Closing ON! Ab 6:00 AM – 9:00 PM IST har 10 min par automatic closing chalegi.", "ok");
+        runAutoClosingTick();
+      } else {
+        setMsg("binMsg", "Admin Closing (Manual) ON! Auto timer band ho gaya hai.", "");
+      }
+    }
+
+    async function loadClosingMode() {
+      try {
+        const [pSnap, lSnap] = await Promise.all([
+          getDoc(doc(fdb, "settings", "portal")),
+          getDoc(doc(fdb, "settings", "closingLock"))
+        ]);
+        if (pSnap.exists() && pSnap["data"]()["closingMode"]) {
+          closingMode = pSnap["data"]()["closingMode"] === "AUTO_10MIN" ? "AUTO_10MIN" : "MANUAL";
+        }
+        if (lSnap.exists()) {
+          lastAutoSlotKey = lSnap["data"]()["lastSlotKey"] || "";
+        }
+      } catch (e) { console.error(e); }
+      paintClosingModeUi();
+      ensureAutoTicker();
+    }
+
+    document.getElementById("btnModeAuto").addEventListener("click", () => {
+      if (!confirm("Auto Closing ON karein? (6:00 AM – 9:00 PM IST har 10 min par CP10, TR100, SMPL190 ki closing hogi)")) return;
+      setClosingMode("AUTO_10MIN");
+    });
+    document.getElementById("btnModeManual").addEventListener("click", () => {
+      setClosingMode("MANUAL");
     });
 
     // ===== 2. MONTHLY TR100 18% CUMULATIVE ROYALTY (2/2/3/3/4/4%) + 4% =====
@@ -650,6 +823,7 @@
     document.getElementById("btnLoadHist").addEventListener("click", loadHistory);
 
     onAuthStateChanged(auth, (user) => {
+      if (user) loadClosingMode();
       if (user) loadHistory();
     });
   </script>
