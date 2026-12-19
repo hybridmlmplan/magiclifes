@@ -217,6 +217,7 @@
           <div style="font-size:11px;color:#166534;margin-bottom:6px;">
             Har ride complete hone par <b>10% Admin + 1% PV + 5% GST</b> auto katega. Balance <b>₹0 ya kam</b> hone par pilot <b>AUTO LOCK</b> ho jayega. <b>Minimum ₹100</b> recharge — balance ₹0 hone se <b>pehle ya baad kabhi bhi</b> Admin UPI <b>9165131659-2@ybl</b> par pay karke UTR dalein.
           </div>
+          <div id="rideAdminPayBox" style="background:#fff;border:1px solid #86efac;border-radius:8px;padding:8px;margin-bottom:8px;font-size:11px;color:#0f172a;">Loading Admin UPI / Bank details...</div>
           <div class="grid2">
             <div><label style="margin-top:0;">Recharge Amount (₹, Min 100)</label><input id="prAmt" type="number" min="100" step="1" value="100" placeholder="Min ₹100" /></div>
             <div><label style="margin-top:0;">Payment UTR / Ref *</label><input id="prUtr" class="upper" placeholder="UPI / Bank UTR No." /></div>
@@ -827,12 +828,59 @@
       } catch (e) { setMsg("cMsg", e["message"], "err"); }
     });
 
+    // Live Admin UPI / Bank / QR Payment Box (from settings/portal.paymentDetails)
+    const DEFAULT_RIDE_PAY = {
+      upiId: "9165131659-2@ybl",
+      accountHolder: "Mrs. Chunu Nanda",
+      bankName: "State Bank of India (SBI)",
+      accountNo: "44871128794",
+      ifsc: "SBIN0005762",
+      branch: "ROURKELA SECTOR 14, SUNDERGARH (Code: 5762)",
+      accountType: "SAVINGS BANK ACCOUNT",
+      note: "Payment ke baad UTR / Reference number submit karein.",
+      qrDataUrl: ""
+    };
+    function escR(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    async function loadRideAdminPay() {
+      const box = document.getElementById("rideAdminPayBox");
+      if (!box) return;
+      let p = Object.assign({}, DEFAULT_RIDE_PAY);
+      try {
+        const snap = await getDoc(doc(fdb, "settings", "portal"));
+        if (snap.exists() && snap["data"]()["paymentDetails"]) {
+          p = Object.assign({}, DEFAULT_RIDE_PAY, snap["data"]()["paymentDetails"]);
+        }
+      } catch (e) { console.error(e); }
+      const qr = p["qrDataUrl"]
+        ? `<div style="margin-top:6px;"><img src="${p["qrDataUrl"]}" alt="Admin QR" style="max-width:110px;border:1px solid #cbd5e1;border-radius:6px;" /></div>`
+        : "";
+      box.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">` +
+        `<span><b>UPI ID:</b> <span style="font-family:monospace;font-weight:700;color:#15803d;">${escR(p["upiId"])}</span></span>` +
+        `<button type="button" class="inline ok" id="btnCopyRideUpi" style="padding:3px 8px;font-size:10px;margin:0;">Copy UPI</button>` +
+        `</div>` +
+        `<div><b>Name:</b> ${escR(p["accountHolder"])} &nbsp;|&nbsp; <b>Bank:</b> ${escR(p["bankName"])}</div>` +
+        `<div><b>A/C:</b> <span style="font-family:monospace;">${escR(p["accountNo"])}</span> &nbsp;|&nbsp; <b>IFSC:</b> <span style="font-family:monospace;">${escR(p["ifsc"])}</span></div>` +
+        (p["branch"] ? `<div style="color:#475569;">${escR(p["branch"])}</div>` : "") +
+        qr;
+      const cbtn = document.getElementById("btnCopyRideUpi");
+      if (cbtn) {
+        cbtn.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(p["upiId"]); setMsg("prMsg", "UPI ID copy ho gaya: " + p["upiId"], "ok"); }
+          catch (_) { prompt("Copy UPI ID:", p["upiId"]); }
+        });
+      }
+    }
+
     let rideLoadedOnce = false;
     onAuthStateChanged(auth, (user) => {
       if (user && !rideLoadedOnce) {
         rideLoadedOnce = true;
         loadRides();
         loadActivePilots();
+        loadRideAdminPay();
       }
     });
   </script>
