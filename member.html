@@ -415,7 +415,7 @@
     import { db as fdb, auth, onAuthStateChanged, PORTAL_CONFIG, calculateCompoundedPoints } from "./config.js";
     import {
       collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, deleteDoc,
-      query, where, limit, serverTimestamp, increment
+      query, where, limit, serverTimestamp, runTransaction, increment
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
     const DEFAULT_PAY = {
@@ -591,42 +591,55 @@
       document.getElementById("refBannerTxt").innerHTML = `Aapko <b>${refFromUrl}</b> (${sideFromUrl}) ne invite kiya hai. Niche sirf <b>Name &amp; Mobile</b> bhar kar <b>"Submit Without E-PIN (Sponsor Approval)"</b> dabayein.`;
     }
 
-    // Helper: Generate Next Display ID
+    // Helper: Generate Next Display ID (Atomic Firestore Transaction)
     async function createMemberWithEpin({ planCode, name, mobile, sponsorId, parentId, side, epinCode }) {
-      const epinRef = doc(fdb, "epins", epinCode);
-      const eSnap = await getDoc(epinRef);
-      if (!eSnap.exists()) throw new Error("Invalid E-PIN code.");
-      const ep = eSnap["data"]();
-      if (ep["status"] !== "UNUSED") throw new Error("Ye E-PIN pehle hi USE ho chuka hai.");
-      if (ep["planCode"] !== planCode) throw new Error(`Ye E-PIN ${ep["planCode"]} plan ka hai, ${planCode} ka nahi.`);
-
       const pCfg = PORTAL_CONFIG["plans"][planCode];
-      const counterRef = doc(fdb, "counters", planCode);
-      const cSnap = await getDoc(counterRef);
-      const nextNum = cSnap.exists() ? Number(cSnap["data"]()["next"] || 1001) : 1001;
-      const displayId = `${pCfg["idPrefix"]}${nextNum}`;
+      if (!pCfg) throw new Error("Invalid plan code.");
 
-      await setDoc(counterRef, { next: nextNum + 1 }, { merge: true });
-      await updateDoc(epinRef, { status: "USED", usedBy: displayId, usedAt: serverTimestamp() });
-      await setDoc(doc(fdb, "members", displayId), {
-        displayId, planCode, name, mobile,
-        pan: "", upiId: "", bankHolder: "", bankName: "", bankAcc: "", ifsc: "",
-        nomineeName: "", nomineeRel: "", address: "",
-        password: "1234",
-        sponsorId: sponsorId || "ROOT",
-        parentId: parentId || sponsorId || "ROOT",
-        placement: side === "RIGHT" ? "RIGHT" : "LEFT",
-        epinCode,
-        entryPv: ep["entryPv"] || pCfg["entryPv"],
-        currentBoard: 1,
-        walletBalance: 0,
-        trainingPointsPrincipal: 0,
-        trainingPointsUpdatedAtMs: Date["now"](),
-        leftPv: 0, rightPv: 0,
-        createdAt: serverTimestamp()
+      const epinRef = doc(fdb, "epins", epinCode);
+      const counterRef = doc(fdb, "counters", planCode);
+      const userRef = doc(fdb, "users", mobile);
+      const statsRef = doc(fdb, "stats", "global");
+
+      const displayId = await runTransaction(fdb, async (tx) => {
+        // ALL READS FIRST (Firestore transaction rule)
+        const eSnap = await tx.get(epinRef);
+        if (!eSnap.exists()) throw new Error("Invalid E-PIN code.");
+        const ep = eSnap["data"]();
+        if (ep["status"] !== "UNUSED") throw new Error("Ye E-PIN pehle hi USE ho chuka hai.");
+        if (ep["planCode"] !== planCode) throw new Error(`Ye E-PIN ${ep["planCode"]} plan ka hai, ${planCode} ka nahi.`);
+
+        const cSnap = await tx.get(counterRef);
+        const nextNum = cSnap.exists() ? Number(cSnap["data"]()["next"] || 1001) : 1001;
+        const newId = `${pCfg["idPrefix"]}${nextNum}`;
+        const memberRef = doc(fdb, "members", newId);
+        const mSnap = await tx.get(memberRef);
+        if (mSnap.exists()) throw new Error(`ID collision detected (${newId}). Dobara try karein.`);
+
+        // ALL WRITES ATOMICALLY
+        tx.set(counterRef, { next: nextNum + 1 }, { merge: true });
+        tx.update(epinRef, { status: "USED", usedBy: newId, usedAt: serverTimestamp() });
+        tx.set(memberRef, {
+          displayId: newId, planCode, name, mobile,
+          pan: "", upiId: "", bankHolder: "", bankName: "", bankAcc: "", ifsc: "",
+          nomineeName: "", nomineeRel: "", address: "",
+          password: "1234",
+          sponsorId: sponsorId || "ROOT",
+          parentId: parentId || sponsorId || "ROOT",
+          placement: side === "RIGHT" ? "RIGHT" : "LEFT",
+          epinCode,
+          entryPv: ep["entryPv"] || pCfg["entryPv"],
+          currentBoard: 1,
+          walletBalance: 0,
+          trainingPointsPrincipal: 0,
+          trainingPointsUpdatedAtMs: Date["now"](),
+          leftPv: 0, rightPv: 0,
+          createdAt: serverTimestamp()
+        });
+        tx.set(userRef, { name, mobile, updatedAt: serverTimestamp() }, { merge: true });
+        tx.set(statsRef, { totalMembers: increment(1) }, { merge: true });
+        return newId;
       });
-      await setDoc(doc(fdb, "users", mobile), { name, mobile, updatedAt: serverTimestamp() }, { merge: true });
-      await setDoc(doc(fdb, "stats", "global"), { totalMembers: increment(1) }, { merge: true });
       return displayId;
     }
 
