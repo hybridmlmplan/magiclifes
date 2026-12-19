@@ -69,6 +69,12 @@
   </header>
 
   <main class="container">
+    <!-- PORTAL MODE / 9 PM AUTO-CLOSE BANNER -->
+    <div id="portalModeBanner" class="card hidden" style="background:#fef2f2;border:1px solid #fecaca;border-left:5px solid #dc2626;color:#991b1b;margin-bottom:12px;">
+      <strong id="portalModeTitle" style="display:block;font-size:14px;">Portal Session Closed</strong>
+      <span id="portalModeDesc" style="font-size:12px;">Daily closing / maintenance chal raha hai. Kripya subah 6:00 AM ke baad dobara try karein.</span>
+    </div>
+
     <!-- DIGITAL SHARE BOX -->
     <div id="shareCard" class="card hidden">
       <h2 id="shareTitle">Digital Member Report</h2>
@@ -516,14 +522,62 @@
         });
       });
     }
+    // Enforce Admin Portal Mode (OPEN / AUTO_9PM [6 AM - 9 PM IST] / CLOSED)
+    function applyPortalMode(modeVal) {
+      const mode = String(modeVal || "OPEN").toUpperCase();
+      const banner = document.getElementById("portalModeBanner");
+      const titleEl = document.getElementById("portalModeTitle");
+      const descEl = document.getElementById("portalModeDesc");
+      if (!banner) return;
+
+      // Current IST hour (UTC + 5:30)
+      const nowUtcMs = Date["now"]() + (new Date().getTimezoneOffset() * 60000);
+      const ist = new Date(nowUtcMs + (5.5 * 3600000));
+      const istHour = ist.getHours();
+
+      let closed = false;
+      let t = "Portal Session Closed";
+      let d = "Abhi portal band hai. Kripya baad mein try karein.";
+
+      if (mode === "CLOSED") {
+        closed = true;
+        t = "Portal Maintenance (CLOSED)";
+        d = "Admin ne portal temporarily band kiya hai. Kripya kuch der baad try karein.";
+      } else if (mode === "AUTO_9PM" && (istHour >= 21 || istHour < 6)) {
+        closed = true;
+        t = "Daily 9 PM Session Closing Active";
+        d = "Portal rozana subah 6:00 AM se raat 9:00 PM IST tak khula rehta hai. Abhi nayi requests locked hain.";
+      }
+
+      if (closed) {
+        banner.classList.remove("hidden");
+        if (titleEl) titleEl.textContent = t;
+        if (descEl) descEl.textContent = d;
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      // Lock / unlock submission action buttons when portal is closed
+      ["btnJoin","btnSubmitRefReq","btnConfirmApproveRef","btnSubmitEpinReq","btnBulkTransfer","btnSubmitTraining","btnRequestPtsClose"].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.disabled = closed;
+      });
+    }
+
     async function loadAdminPayment() {
+      let mode = "OPEN";
       try {
         const snap = await getDoc(doc(fdb, "settings", "portal"));
-        if (snap.exists() && snap["data"]()["paymentDetails"]) {
-          adminPayCache = Object.assign({}, DEFAULT_PAY, snap["data"]()["paymentDetails"]);
+        if (snap.exists()) {
+          const data = snap["data"]() || {};
+          if (data["paymentDetails"]) {
+            adminPayCache = Object.assign({}, DEFAULT_PAY, data["paymentDetails"]);
+          }
+          mode = data["mode"] || "OPEN";
         }
       } catch (e) { console.error(e); }
       renderAdminPayBoxes();
+      applyPortalMode(mode);
     }
 
     // Referral URL params (?ref=CP1001&side=LEFT)
