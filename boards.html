@@ -560,14 +560,8 @@
       openShareBox("TR100 18% Cumulative Royalty Report", lines.join("\n"));
     });
 
-    let loadedOnce = false;
-    onAuthStateChanged(auth, (user) => {
-      if (user && !loadedOnce) {
-        loadedOnce = true;
-        loadAllMembers();
-        loadRoyaltyPool();
-      }
-    });
+    loadAllMembers();
+    loadRoyaltyPool();
   </script>
 </body>
 </html>
