@@ -362,7 +362,24 @@
       <div class="card">
         <h2>YouTube Videos (Max 10 — Home Page Par Play Honge)</h2>
         <div class="preview" style="margin-bottom:10px;">
-          Yahan <b>10 tak YouTube video links</b> (regular link, <code>youtu.be</code>, <code>Shorts</code>, ya 11-digit Video ID) paste karke <b>Save All Videos</b> dabayein. Home page se hi sabhi log video chala kar dekh payenge.
+          Har slot (<b>#1 se #10</b>) par alag <b>Save</b>, <b>Del</b>, aur <b>Watch</b> button diya gaya hai. Regular YouTube link, <code>youtu.be</code>, <code>Shorts</code>, ya 11-digit Video ID paste karke <b>Save</b> dabayein aur <b>Watch</b> se yahin play karke check karein.
+        </div>
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px;margin-bottom:10px;">
+          <label for="ytChannelUrl" style="margin-top:0;color:#991b1b;">YouTube Channel Link (Home Page Subscribe Popup Button ke liye)</label>
+          <input id="ytChannelUrl" placeholder="e.g. https://www.youtube.com/@YourChannel" />
+          <div style="font-size:11px;color:#7f1d1d;margin-top:4px;">Save karne par Home Page par red <b>Subscribe Channel</b> button aa jayega (tap karne par YouTube ka Subscribe popup khulega).</div>
+        </div>
+        <div id="adminYtPlayerWrap" class="hidden" style="margin-bottom:12px;background:#0f172a;border-radius:10px;overflow:hidden;border:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;background:#1e293b;color:#fff;font-size:12px;">
+            <span id="adminYtNowTitle" style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Admin Video Preview</span>
+            <div style="display:flex;gap:6px;flex:0 0 auto;">
+              <a id="adminYtOpenExt" href="https://www.youtube.com" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;font-weight:600;padding:4px 6px;">YouTube ↗</a>
+              <button type="button" id="btnCloseAdminYt" class="inline danger" style="margin:0;">Close</button>
+            </div>
+          </div>
+          <div style="position:relative;width:100%;padding-top:56.25%;">
+            <iframe id="adminYtIframe" src="" title="Admin Preview" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;"></iframe>
+          </div>
         </div>
         <div id="ytSlotsContainer" style="display:grid;gap:10px;"></div>
         <div class="print-bar no-print" style="margin-top:12px;">
@@ -805,33 +822,32 @@
       loadProducts(); loadStockBills(); loadStats(); loadTax();
     });
 
-    // Pilots (Active Areas + Advance Wallet + Auto Lock/Unlock)
+    // Pilots (Approve / Suspend / Advance Wallet +1000 / Active Areas)
     async function loadPilots() {
       const snap = await getDocs(query(collection(fdb, "pilots"), orderBy("createdAt", "desc"), limit(PAGE)));
-      const tb = document.getElementById("pilotTbody");
+      const tb = document.getElementById("pilotTbody"); tb.innerHTML = "";
       const areaBox = document.getElementById("adminActiveAreas");
-      tb.innerHTML = "";
-      const areaCounts = {};
       if (snap.empty) {
-        tb.innerHTML = '<tr><td colspan="6">No pilots yet.</td></tr>';
-        if (areaBox) areaBox.textContent = "Abhi koi pilot active nahi hai.";
+        tb.innerHTML = '<tr><td colspan="6">No pilot applications yet.</td></tr>';
+        if (areaBox) areaBox.textContent = "No active pilots yet.";
         return;
       }
+      const areaCounts = {};
       snap.forEach(s => {
         const p = s["data"]();
+        const pName = p["fullName"] || p["name"] || "-";
         const st = p["status"] || "PENDING";
         const adv = Number(p["advanceWallet"] || 0);
-        const isLocked = p["locked"] === true || adv <= 0;
-        const areaLbl = [p["area"], p["city"]].filter(Boolean).join(", ") || "GPS pending";
-        if (st === "APPROVED" && (p["onlineStatus"] || "ONLINE") === "ONLINE" && !isLocked && p["city"]) {
-          const k = (p["city"] + (p["area"] ? " - " + p["area"] : ""));
+        const areaTxt = `${(p["area"] || "-").toUpperCase()}, ${(p["city"] || "-").toUpperCase()}`;
+        if (st === "APPROVED" && p["onlineStatus"] !== "OFFLINE" && adv > 0) {
+          const k = `${(p["city"] || "UNSPECIFIED").toUpperCase()} — ${(p["area"] || "MAIN").toUpperCase()}`;
           areaCounts[k] = (areaCounts[k] || 0) + 1;
         }
-        const lockTag = isLocked ? `<br><span class="badge REJECTED">${adv <= 0 ? "LOW BAL" : "LOCKED"}</span>` : "";
+        const lockTag = p["locked"] || adv <= 0 ? ' <span class="badge REJECTED">LOW BAL</span>' : "";
         tb.innerHTML += `<tr>
-          <td><b>${p["fullName"] || p["name"]}</b><br><span style="font-size:10px;color:var(--muted);">${areaLbl}</span></td>
+          <td><b>${pName}</b><br><span style="font-size:10px;color:#64748b;">${areaTxt}</span></td>
           <td>${p["mobile"]}</td>
-          <td>${p["vehicleType"]}<br><span style="font-size:10px;">${p["vehicleNo"] || "-"}</span></td>
+          <td>${p["vehicleType"]} • ${p["vehicleNo"] || "-"}</td>
           <td><b>₹${adv.toFixed(2)}</b>${lockTag}</td>
           <td><span class="badge ${st}">${st}</span><br><span style="font-size:10px;">${p["onlineStatus"] || "ONLINE"}</span></td>
           <td class="no-print">
@@ -1137,6 +1153,35 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
+    let currentAdminPlayingVid = "";
+    function collectValidYtSlots(skipIdx = -1) {
+      const list = [];
+      const invalid = [];
+      for (let i = 0; i < YT_MAX_SLOTS; i++) {
+        if (i === skipIdx) continue;
+        const tEl = document.querySelector(`[data-yt-title="${i}"]`);
+        const uEl = document.querySelector(`[data-yt-url="${i}"]`);
+        const url = uEl ? uEl.value.trim() : "";
+        const title = tEl ? tEl.value.trim() : "";
+        if (!url) continue;
+        const videoId = extractYouTubeId(url);
+        if (!videoId) { invalid.push("#" + (i + 1)); continue; }
+        list.push({ title: title || ("Video " + (list.length + 1)), url, videoId });
+      }
+      return { list, invalid };
+    }
+    async function persistYtList(list, successText) {
+      const chEl = document.getElementById("ytChannelUrl");
+      const youtubeChannelUrl = chEl ? chEl.value.trim() : "";
+      await setDoc(doc(fdb, "settings", "portal"), {
+        youtubeVideos: list,
+        youtubeChannelUrl,
+        videosUpdatedAtMs: Date["now"](),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      renderYtSlots(list);
+      setMsg("ytMsg", successText, "ok");
+    }
     function renderYtSlots(videos = []) {
       const box = document.getElementById("ytSlotsContainer");
       if (!box) return;
@@ -1154,11 +1199,91 @@
           <div style="flex:1;min-width:190px;">
             <input type="text" data-yt-title="${i}" value="${escHtml(v["title"] || "")}" placeholder="Video #${i + 1} Title (optional)" style="margin-bottom:6px;" />
             <input type="text" data-yt-url="${i}" value="${escHtml(v["url"] || "")}" placeholder="https://youtu.be/... ya YouTube Video ID" />
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
+              <button type="button" class="inline ok" data-save-idx="${i}">Save</button>
+              <button type="button" class="inline danger" data-del-idx="${i}">Del</button>
+              <span id="ytAct_${i}" style="display:inline-flex;gap:4px;align-items:center;">
+                ${vid ? `<button type="button" class="inline sec" data-watch-vid="${vid}" data-watch-idx="${i}">Watch</button><a href="https://www.youtube.com/watch?v=${vid}" target="_blank" rel="noopener" style="font-size:10px;padding:4px 7px;background:#dc2626;color:#fff;border-radius:6px;text-decoration:none;font-weight:700;">YT ↗</a>` : ""}
+              </span>
+            </div>
           </div>
           <div id="ytPrev_${i}" style="display:flex;align-items:center;">${thumbHtml}</div>
         `;
         box.appendChild(row);
       }
+      function bindWatchBtns(scope) {
+        scope.querySelectorAll("[data-watch-vid]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const vid = btn.getAttribute("data-watch-vid");
+            const idx = btn.getAttribute("data-watch-idx");
+            const tEl = document.querySelector(`[data-yt-title="${idx}"]`);
+            const ttl = (tEl && tEl.value.trim()) ? tEl.value.trim() : ("Video #" + (Number(idx) + 1));
+            const wrap = document.getElementById("adminYtPlayerWrap");
+            currentAdminPlayingVid = vid;
+            document.getElementById("adminYtNowTitle").textContent = ttl;
+            document.getElementById("adminYtOpenExt").href = "https://www.youtube.com/watch?v=" + vid;
+            document.getElementById("adminYtIframe").src = "https://www.youtube.com/embed/" + vid + "?autoplay=1&rel=0";
+            wrap.classList.remove("hidden");
+            wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          });
+        });
+      }
+      bindWatchBtns(box);
+
+      box.querySelectorAll("[data-save-idx]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.getAttribute("data-save-idx"));
+          const uEl = document.querySelector(`[data-yt-url="${idx}"]`);
+          const url = uEl ? uEl.value.trim() : "";
+          if (!url) {
+            return setMsg("ytMsg", `Slot #${idx + 1} khaali hai — YouTube link dalein ya hatane ke liye Del dabayein.`, "err");
+          }
+          if (!extractYouTubeId(url)) {
+            return setMsg("ytMsg", `Slot #${idx + 1} mein valid YouTube link ya 11-digit Video ID dalein.`, "err");
+          }
+          const { list, invalid } = collectValidYtSlots();
+          if (invalid.length) {
+            return setMsg("ytMsg", "In slots mein valid YouTube link ya 11-digit Video ID dalein: " + invalid.join(", "), "err");
+          }
+          try {
+            await persistYtList(list, `Slot #${idx + 1} save ho gaya! (${list.length} video Home Page par live hain.)`);
+          } catch (e) {
+            setMsg("ytMsg", "Save failed: " + e["message"], "err");
+          }
+        });
+      });
+
+      box.querySelectorAll("[data-del-idx]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const idx = Number(btn.getAttribute("data-del-idx"));
+          const uEl = document.querySelector(`[data-yt-url="${idx}"]`);
+          const tEl = document.querySelector(`[data-yt-title="${idx}"]`);
+          const url = uEl ? uEl.value.trim() : "";
+          const ttl = tEl ? tEl.value.trim() : "";
+          if (!url && !ttl) {
+            return setMsg("ytMsg", `Slot #${idx + 1} pehle se khaali hai.`);
+          }
+          if (!confirm(`Video #${idx + 1} delete karein?`)) return;
+          const delVid = extractYouTubeId(url);
+          if (delVid && delVid === currentAdminPlayingVid) {
+            document.getElementById("adminYtIframe").src = "";
+            document.getElementById("adminYtPlayerWrap").classList.add("hidden");
+            currentAdminPlayingVid = "";
+          }
+          const { list, invalid } = collectValidYtSlots(idx);
+          if (invalid.length) {
+            if (uEl) uEl.value = "";
+            if (tEl) tEl.value = "";
+            return setMsg("ytMsg", `Slot #${idx + 1} clear kar diya. Save karne ke liye pehle invalid slot fix karein: ${invalid.join(", ")}`, "err");
+          }
+          try {
+            await persistYtList(list, `Slot #${idx + 1} delete ho gaya! (${list.length} video bache hain.)`);
+          } catch (e) {
+            setMsg("ytMsg", "Delete failed: " + e["message"], "err");
+          }
+        });
+      });
+
       box.querySelectorAll("[data-yt-url]").forEach(inp => {
         inp.addEventListener("input", () => {
           const idx = inp.getAttribute("data-yt-url");
@@ -1168,7 +1293,22 @@
           p.innerHTML = vid
             ? `<img src="https://img.youtube.com/vi/${vid}/mqdefault.jpg" alt="Preview" style="width:96px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex:0 0 auto;" />`
             : `<div style="width:96px;height:54px;border-radius:6px;border:1px dashed var(--border);background:#f8fafc;color:var(--muted);font-size:10px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;">No Video</div>`;
+          const act = document.getElementById("ytAct_" + idx);
+          if (act) {
+            act.innerHTML = vid
+              ? `<button type="button" class="inline sec" data-watch-vid="${vid}" data-watch-idx="${idx}">Watch</button><a href="https://www.youtube.com/watch?v=${vid}" target="_blank" rel="noopener" style="font-size:10px;padding:4px 7px;background:#dc2626;color:#fff;border-radius:6px;text-decoration:none;font-weight:700;">YT ↗</a>`
+              : "";
+            bindWatchBtns(act);
+          }
         });
+      });
+    }
+    const btnCloseAdminYt = document.getElementById("btnCloseAdminYt");
+    if (btnCloseAdminYt) {
+      btnCloseAdminYt.addEventListener("click", () => {
+        document.getElementById("adminYtIframe").src = "";
+        document.getElementById("adminYtPlayerWrap").classList.add("hidden");
+        currentAdminPlayingVid = "";
       });
     }
     async function loadNewsAndVideos() {
@@ -1181,6 +1321,8 @@
         const textEl = document.getElementById("newsBoxText");
         if (titleEl) titleEl.value = nb["title"] || "";
         if (textEl) textEl.value = nb["text"] || "";
+        const chEl = document.getElementById("ytChannelUrl");
+        if (chEl) chEl.value = d["youtubeChannelUrl"] || "";
         const vids = Array.isArray(d["youtubeVideos"]) ? d["youtubeVideos"] : [];
         renderYtSlots(vids);
       } catch (e) {
@@ -1227,29 +1369,12 @@
     const btnSaveVideos = document.getElementById("btnSaveVideos");
     if (btnSaveVideos) {
       btnSaveVideos.addEventListener("click", async () => {
-        const list = [];
-        const invalid = [];
-        for (let i = 0; i < YT_MAX_SLOTS; i++) {
-          const tEl = document.querySelector(`[data-yt-title="${i}"]`);
-          const uEl = document.querySelector(`[data-yt-url="${i}"]`);
-          const url = uEl ? uEl.value.trim() : "";
-          const title = tEl ? tEl.value.trim() : "";
-          if (!url) continue;
-          const videoId = extractYouTubeId(url);
-          if (!videoId) { invalid.push("#" + (i + 1)); continue; }
-          list.push({ title: title || ("Video " + (list.length + 1)), url, videoId });
-        }
+        const { list, invalid } = collectValidYtSlots();
         if (invalid.length) {
           return setMsg("ytMsg", "In slots mein valid YouTube link ya 11-digit Video ID dalein: " + invalid.join(", "), "err");
         }
         try {
-          await setDoc(doc(fdb, "settings", "portal"), {
-            youtubeVideos: list,
-            videosUpdatedAtMs: Date["now"](),
-            updatedAt: serverTimestamp()
-          }, { merge: true });
-          renderYtSlots(list);
-          setMsg("ytMsg", `${list.length} YouTube video(s) save ho gaye! Ab Home Page par sabhi dekh sakte hain.`, "ok");
+          await persistYtList(list, `${list.length} YouTube video(s) save ho gaye! Ab Home Page par sabhi dekh sakte hain.`);
         } catch (e) {
           setMsg("ytMsg", "Save failed: " + e["message"], "err");
         }
@@ -1260,6 +1385,9 @@
       btnClearVideos.addEventListener("click", async () => {
         if (!confirm("Sabhi 10 YouTube video slots clear karein?")) return;
         try {
+          document.getElementById("adminYtIframe").src = "";
+          document.getElementById("adminYtPlayerWrap").classList.add("hidden");
+          currentAdminPlayingVid = "";
           await setDoc(doc(fdb, "settings", "portal"), {
             youtubeVideos: [],
             videosUpdatedAtMs: Date["now"](),
