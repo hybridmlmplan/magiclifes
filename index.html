@@ -33,6 +33,25 @@
     .result.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
     .plan-list { display:grid; gap:8px; margin-top:8px; }
     .plan-item { padding:10px; border:1px solid var(--border); border-radius:10px; background:#f8fafc; font-size:13px; }
+    .news-banner { display:none; margin-bottom:14px; background:#fffbeb; border:1px solid #fcd34d; border-left:5px solid #d97706; border-radius:12px; padding:14px 16px; box-shadow:0 2px 8px rgba(217,119,6,.08); }
+    .news-banner h2 { margin:0 0 6px; font-size:15px; color:#92400e; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .news-banner .news-tag { background:#fef3c7; color:#b45309; border:1px solid #fcd34d; border-radius:999px; padding:2px 8px; font-size:10px; font-weight:700; letter-spacing:.03em; }
+    .news-banner .news-body { margin:0; font-size:13px; color:#78350f; white-space:pre-wrap; word-break:break-word; }
+    .yt-section { display:none; margin-bottom:14px; }
+    .yt-player-wrap { display:none; margin-bottom:12px; background:#0f172a; border-radius:12px; overflow:hidden; border:1px solid var(--border); }
+    .yt-player-bar { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; background:#1e293b; color:#fff; font-size:12px; }
+    .yt-player-bar a { color:#7dd3fc; text-decoration:none; font-weight:600; }
+    .yt-close-btn { width:auto; margin:0; padding:4px 10px; font-size:11px; border-radius:6px; background:#dc2626; color:#fff; }
+    .yt-frame-box { position:relative; width:100%; padding-top:56.25%; }
+    .yt-frame-box iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+    .yt-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; }
+    .yt-card { border:1px solid var(--border); border-radius:12px; overflow:hidden; background:#f8fafc; cursor:pointer; transition:transform .12s, border-color .12s; }
+    .yt-card:hover { border-color:var(--primary); transform:translateY(-1px); }
+    .yt-thumb { position:relative; width:100%; padding-top:56.25%; background:#0f172a; }
+    .yt-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    .yt-play { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,.28); }
+    .yt-play span { width:40px; height:28px; border-radius:8px; background:rgba(220,38,38,.94); color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; padding-left:2px; box-shadow:0 2px 8px rgba(0,0,0,.3); }
+    .yt-title { padding:8px 10px; font-size:12px; font-weight:600; color:var(--text); line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     footer { text-align:center; font-size:12px; color:var(--muted); padding:20px 12px; }
   </style>
 </head>
@@ -45,6 +64,15 @@
   </header>
 
   <main class="container">
+    <!-- LIVE ADMIN NEWS BOX (Auto-hidden when empty) -->
+    <section id="newsBanner" class="news-banner" aria-live="polite">
+      <h2>
+        <span id="newsTitle">Latest News &amp; Notice</span>
+        <span class="news-tag">LIVE UPDATE</span>
+      </h2>
+      <p id="newsBody" class="news-body"></p>
+    </section>
+
     <section class="card" style="margin-bottom:14px;">
       <h2>All Portal Panels (Quick Access)</h2>
       <div class="nav-grid">
@@ -77,6 +105,24 @@
           <span>Daily Binary, 18% Royalty & TDS</span>
         </a>
       </div>
+    </section>
+
+    <!-- YOUTUBE VIDEOS GALLERY (Max 10, Admin Controlled) -->
+    <section id="ytSection" class="card yt-section">
+      <h2>Official Videos &amp; Updates</h2>
+      <div id="ytPlayerWrap" class="yt-player-wrap">
+        <div class="yt-player-bar">
+          <span id="ytNowTitle" style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Playing Video</span>
+          <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto;">
+            <a id="ytOpenLink" href="https://www.youtube.com" target="_blank" rel="noopener">YouTube ↗</a>
+            <button type="button" id="ytCloseBtn" class="yt-close-btn">Close</button>
+          </div>
+        </div>
+        <div class="yt-frame-box">
+          <iframe id="ytIframe" src="" title="Magiclifes Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        </div>
+      </div>
+      <div id="ytGrid" class="yt-grid"></div>
     </section>
 
     <div class="grid">
@@ -123,8 +169,99 @@
   <footer>Magiclifes Portal • Modular Firebase Architecture</footer>
 
   <script type="module">
-    import { db, doc, getDoc, setDoc, serverTimestamp, calculateRideFare } from "./config.js";
+    import { db, auth, onAuthStateChanged, doc, getDoc, setDoc, serverTimestamp, calculateRideFare } from "./config.js";
     const cloudStatus = document.getElementById("cloudStatus");
+
+    function extractYouTubeId(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : "";
+    }
+
+    function openVideoPlayer(vid, title) {
+      const wrap = document.getElementById("ytPlayerWrap");
+      const iframe = document.getElementById("ytIframe");
+      const nowTitle = document.getElementById("ytNowTitle");
+      const openLink = document.getElementById("ytOpenLink");
+      nowTitle.textContent = title || "Magiclifes Video";
+      openLink.href = "https://www.youtube.com/watch?v=" + vid;
+      iframe.src = "https://www.youtube.com/embed/" + vid + "?autoplay=1&rel=0";
+      wrap.style.display = "block";
+      wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    document.getElementById("ytCloseBtn").addEventListener("click", () => {
+      document.getElementById("ytIframe").src = "";
+      document.getElementById("ytPlayerWrap").style.display = "none";
+    });
+
+    async function loadNewsAndVideos() {
+      try {
+        const snap = await getDoc(doc(db, "settings", "portal"));
+        if (!snap.exists()) return;
+        const d = snap["data"]() || {};
+
+        // News Box
+        const nb = d["newsBox"] || {};
+        const nText = String(nb["text"] || "").trim();
+        const banner = document.getElementById("newsBanner");
+        if (nText) {
+          document.getElementById("newsTitle").textContent = nb["title"] || "Latest News & Notice";
+          document.getElementById("newsBody").textContent = nText;
+          banner.style.display = "block";
+        } else {
+          banner.style.display = "none";
+        }
+
+        // YouTube Videos (up to 10)
+        const vids = Array.isArray(d["youtubeVideos"]) ? d["youtubeVideos"].slice(0, 10) : [];
+        const valid = vids.map((v, idx) => {
+          const vid = extractYouTubeId((v && (v["videoId"] || v["url"])) || "");
+          return vid ? { vid, title: (v && v["title"]) ? String(v["title"]) : ("Video " + (idx + 1)) } : null;
+        }).filter(Boolean);
+
+        const sec = document.getElementById("ytSection");
+        const grid = document.getElementById("ytGrid");
+        grid.innerHTML = "";
+        if (!valid.length) {
+          sec.style.display = "none";
+          return;
+        }
+        sec.style.display = "block";
+        valid.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "yt-card";
+          const thumb = document.createElement("div");
+          thumb.className = "yt-thumb";
+          const img = document.createElement("img");
+          img.src = "https://img.youtube.com/vi/" + item["vid"] + "/hqdefault.jpg";
+          img.alt = item["title"];
+          img.loading = "lazy";
+          const play = document.createElement("div");
+          play.className = "yt-play";
+          play.innerHTML = "<span>&#9654;</span>";
+          thumb.appendChild(img);
+          thumb.appendChild(play);
+          const ttl = document.createElement("div");
+          ttl.className = "yt-title";
+          ttl.textContent = item["title"];
+          card.appendChild(thumb);
+          card.appendChild(ttl);
+          card.addEventListener("click", () => openVideoPlayer(item["vid"], item["title"]));
+          grid.appendChild(card);
+        });
+      } catch (err) {
+        console.error("Media load failed:", err);
+      }
+    }
+
+    let mediaLoaded = false;
+    loadNewsAndVideos().then(() => { mediaLoaded = true; }).catch(() => {});
+    onAuthStateChanged(auth, (user) => {
+      if (user) loadNewsAndVideos();
+    });
 
     document.getElementById("btnCheckCloud").addEventListener("click", async () => {
       cloudStatus.className = "result";
