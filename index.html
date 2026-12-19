@@ -150,6 +150,20 @@
       .cta-btn { flex:1 1 100%; }
       .nav-grid { grid-template-columns:1fr; }
     }
+    /* Live Session Closing Clock Card */
+    .sess-card { background:linear-gradient(135deg,#0f172a,#0f4c81); color:#fff; border-radius:14px; padding:12px 13px; margin-bottom:12px; box-shadow:0 4px 12px rgba(15,23,42,.12); }
+    .sess-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:9px; }
+    .sess-title { font-size:12px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; color:#e0f2fe; display:flex; align-items:center; gap:6px; }
+    .sess-dot { width:8px; height:8px; border-radius:999px; background:#22c55e; display:inline-block; box-shadow:0 0 0 3px rgba(34,197,94,.25); }
+    .sess-badge { font-size:10px; font-weight:700; padding:3px 9px; border-radius:999px; background:rgba(34,197,94,.2); color:#bbf7d0; border:1px solid rgba(34,197,94,.35); }
+    .sess-badge.manual { background:rgba(245,158,11,.2); color:#fde68a; border-color:rgba(245,158,11,.4); }
+    .sess-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    @media (min-width:640px) { .sess-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+    .sess-box { background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14); border-radius:10px; padding:8px 9px; }
+    .sess-lbl { font-size:10px; color:#cbd5e1; text-transform:uppercase; letter-spacing:.02em; }
+    .sess-val { font-size:14px; font-weight:800; color:#fff; margin-top:2px; font-variant-numeric:tabular-nums; }
+    .sess-val.accent { color:#5eead4; }
+    .sess-foot { margin-top:8px; font-size:10px; color:#bae6fd; text-align:center; }
   </style>
 </head>
 <body>
@@ -195,6 +209,33 @@
         <span class="news-tag">LIVE UPDATE</span>
       </h2>
       <p id="newsBody" class="news-body"></p>
+    </section>
+
+    <!-- LIVE IST SESSION & CLOSING COUNTDOWN -->
+    <section class="sess-card" aria-live="polite">
+      <div class="sess-head">
+        <span class="sess-title"><span class="sess-dot" aria-hidden="true"></span> Live Session Status (IST)</span>
+        <span id="sessModeBadge" class="sess-badge">AUTO 10-MIN</span>
+      </div>
+      <div class="sess-grid">
+        <div class="sess-box">
+          <div class="sess-lbl">Abhi ka Time</div>
+          <div id="sessNowTime" class="sess-val">--:--:--</div>
+        </div>
+        <div class="sess-box">
+          <div class="sess-lbl">Current Session</div>
+          <div id="sessNoVal" class="sess-val accent">Session --</div>
+        </div>
+        <div class="sess-box">
+          <div class="sess-lbl">Next Closing</div>
+          <div id="sessNextTime" class="sess-val">--:--</div>
+        </div>
+        <div class="sess-box">
+          <div class="sess-lbl">Baki Time</div>
+          <div id="sessCountdown" class="sess-val accent">--:--</div>
+        </div>
+      </div>
+      <div id="sessWindowNote" class="sess-foot">Daily Window: 6:00 AM – 9:00 PM IST (Har 10 min • 90 Sessions/Day)</div>
     </section>
 
     <!-- MEMBER & PUBLIC PORTAL ACCESS -->
@@ -397,6 +438,10 @@
         if (!snap.exists()) return;
         const d = snap["data"]() || {};
 
+        // Closing Mode badge (live from settings/portal)
+        liveClosingMode = d["closingMode"] === "AUTO_10MIN" ? "AUTO_10MIN" : "MANUAL";
+        updateLiveSessionClock();
+
         // News Box
         const nb = d["newsBox"] || {};
         const nText = String(nb["text"] || "").trim();
@@ -469,6 +514,67 @@
         console.error("Media load failed:", err);
       }
     }
+
+    // Live IST Session & Closing Countdown (6:00 AM – 9:00 PM IST, 10-min slots = 90 sessions/day)
+    let liveClosingMode = "MANUAL";
+    function pad2(n) { return String(n).padStart(2, "0"); }
+    function fmt12Hr(hh, mm, ss) {
+      const ampm = hh >= 12 ? "PM" : "AM";
+      const h12 = hh % 12 || 12;
+      return ss != null ? `${pad2(h12)}:${pad2(mm)}:${pad2(ss)} ${ampm}` : `${pad2(h12)}:${pad2(mm)} ${ampm}`;
+    }
+    function updateLiveSessionClock() {
+      const nowUtcMs = Date["now"]() + (new Date().getTimezoneOffset() * 60000);
+      const ist = new Date(nowUtcMs + (5.5 * 3600000));
+      const hh = ist.getHours();
+      const mm = ist.getMinutes();
+      const ss = ist.getSeconds();
+      const totalSec = hh * 3600 + mm * 60 + ss;
+      const startSec = 6 * 3600;  // 6:00 AM IST
+      const endSec = 21 * 3600;   // 9:00 PM IST
+
+      const nowEl = document.getElementById("sessNowTime");
+      const noEl = document.getElementById("sessNoVal");
+      const nextEl = document.getElementById("sessNextTime");
+      const cdEl = document.getElementById("sessCountdown");
+      const badgeEl = document.getElementById("sessModeBadge");
+      const noteEl = document.getElementById("sessWindowNote");
+      if (!nowEl) return;
+
+      nowEl.textContent = fmt12Hr(hh, mm, ss);
+      if (liveClosingMode === "AUTO_10MIN") {
+        badgeEl.textContent = "AUTO 10-MIN LIVE";
+        badgeEl.className = "sess-badge";
+      } else {
+        badgeEl.textContent = "MANUAL (ADMIN)";
+        badgeEl.className = "sess-badge manual";
+      }
+
+      if (totalSec >= startSec && totalSec < endSec) {
+        const elapsed = totalSec - startSec;
+        const slotIdx = Math.floor(elapsed / 600); // 0..89
+        const sessNo = slotIdx + 1;
+        const nextSlotEndSec = startSec + (slotIdx + 1) * 600;
+        const remSec = Math.max(0, nextSlotEndSec - totalSec);
+        const nh = Math.floor(nextSlotEndSec / 3600);
+        const nm = Math.floor((nextSlotEndSec % 3600) / 60);
+        noEl.textContent = `Session #${sessNo} / 90`;
+        nextEl.textContent = `${fmt12Hr(nh, nm)} IST`;
+        cdEl.textContent = `${pad2(Math.floor(remSec / 60))}:${pad2(remSec % 60)}`;
+        noteEl.textContent = "Window OPEN (6:00 AM – 9:00 PM IST) • Har 10 min par closing slot";
+      } else {
+        const secToOpen = totalSec < startSec ? (startSec - totalSec) : ((24 * 3600 - totalSec) + startSec);
+        const rh = Math.floor(secToOpen / 3600);
+        const rm = Math.floor((secToOpen % 3600) / 60);
+        const rs = secToOpen % 60;
+        noEl.textContent = "Closed (Next #1)";
+        nextEl.textContent = "06:00 AM IST";
+        cdEl.textContent = `${pad2(rh)}:${pad2(rm)}:${pad2(rs)}`;
+        noteEl.textContent = "Session Window Closed (9:00 PM – 6:00 AM IST) • Subah #1 shuru hoga";
+      }
+    }
+    updateLiveSessionClock();
+    setInterval(updateLiveSessionClock, 1000);
 
     loadNewsAndVideos().catch(() => {});
     onAuthStateChanged(auth, (user) => {
