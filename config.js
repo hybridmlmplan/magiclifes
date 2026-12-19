@@ -41,11 +41,15 @@ export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
 
-// ===== PRIVATE TESTING LOCK (Set to false when ready for public launch) =====
-export const PRIVATE_TESTING_LOCK = true;
+// ===== PRIVATE TESTING LOCK (false = Public Launch; Admin pages stay locked) =====
+export const PRIVATE_TESTING_LOCK = false;
+const ADMIN_LOCK_PAGES = ["admin.html", "members-admin.html", "closing.html"];
 
 function mountPrivateLockOverlay() {
-  if (!PRIVATE_TESTING_LOCK || typeof document === "undefined") return;
+  if (typeof document === "undefined") return;
+  const curPage = ((typeof location !== "undefined" ? location.pathname.split("/").pop() : "") || "index.html").toLowerCase();
+  const isAdminPage = ADMIN_LOCK_PAGES.includes(curPage);
+  if (!PRIVATE_TESTING_LOCK && !isAdminPage) return;
 
   const overlay = document.createElement("div");
   overlay["id"] = "mlPrivateLock";
@@ -54,8 +58,8 @@ function mountPrivateLockOverlay() {
     "display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;";
   overlay.innerHTML =
     '<div style="background:#fff;color:#0f172a;width:100%;max-width:360px;border-radius:16px;padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.35);">' +
-      '<h2 style="margin:0 0 4px;font-size:18px;color:#0f4c81;">Magiclifes — Private Testing</h2>' +
-      '<p style="margin:0 0 14px;font-size:12px;color:#64748b;">Admin login zaroori hai (SIRF private testing mode active).</p>' +
+      '<h2 style="margin:0 0 4px;font-size:18px;color:#0f4c81;">Magiclifes — ' + (isAdminPage ? 'Admin Login' : 'Private Testing') + '</h2>' +
+      '<p style="margin:0 0 14px;font-size:12px;color:#64748b;">' + (isAdminPage ? 'Authorized Admin login zaroori hai.' : 'Admin login zaroori hai (SIRF private testing mode active).') + '</p>' +
       '<label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin:8px 0 3px;">Admin Email</label>' +
       '<input id="mlLockEmail" type="email" autocomplete="username" placeholder="Admin email" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font-size:14px;box-sizing:border-box;" />' +
       '<label style="display:block;font-size:11px;font-weight:600;color:#64748b;margin:10px 0 3px;">Password</label>' +
