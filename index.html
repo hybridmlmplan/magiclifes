@@ -109,7 +109,10 @@
 
     <!-- YOUTUBE VIDEOS GALLERY (Max 10, Admin Controlled) -->
     <section id="ytSection" class="card yt-section">
-      <h2>Official Videos &amp; Updates</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;">Official Videos &amp; Updates</h2>
+        <a id="ytSubBtn" href="https://www.youtube.com" target="_blank" rel="noopener" style="display:none;background:#dc2626;color:#fff;text-decoration:none;font-size:12px;font-weight:700;padding:7px 12px;border-radius:999px;white-space:nowrap;">&#128276; Subscribe Channel</a>
+      </div>
       <div id="ytPlayerWrap" class="yt-player-wrap">
         <div class="yt-player-bar">
           <span id="ytNowTitle" style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Playing Video</span>
@@ -215,6 +218,24 @@
           banner.style.display = "none";
         }
 
+        // YouTube Channel Subscribe Popup Button (?sub_confirmation=1)
+        const rawCh = String(d["youtubeChannelUrl"] || "").trim();
+        const subBtn = document.getElementById("ytSubBtn");
+        let subUrl = "";
+        if (rawCh && /^https?:\/\//i.test(rawCh)) {
+          subUrl = rawCh.includes("sub_confirmation=")
+            ? rawCh
+            : (rawCh + (rawCh.includes("?") ? "&" : "?") + "sub_confirmation=1");
+        }
+        if (subBtn) {
+          if (subUrl) {
+            subBtn.href = subUrl;
+            subBtn.style.display = "inline-block";
+          } else {
+            subBtn.style.display = "none";
+          }
+        }
+
         // YouTube Videos (up to 10)
         const vids = Array.isArray(d["youtubeVideos"]) ? d["youtubeVideos"].slice(0, 10) : [];
         const valid = vids.map((v, idx) => {
@@ -225,11 +246,12 @@
         const sec = document.getElementById("ytSection");
         const grid = document.getElementById("ytGrid");
         grid.innerHTML = "";
-        if (!valid.length) {
+        if (!valid.length && !subUrl) {
           sec.style.display = "none";
           return;
         }
         sec.style.display = "block";
+        if (!valid.length) return;
         valid.forEach((item) => {
           const card = document.createElement("div");
           card.className = "yt-card";
