@@ -148,6 +148,13 @@
 
         <div id="mEditBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
           <h2 id="mEditTitle" style="font-size:14px;">Edit Member</h2>
+          <div class="grid3" id="mInfoStrip" style="margin:6px 0 10px;gap:6px;">
+            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:9px;padding:7px;font-size:11px;"><b>Joining Date</b><div id="infoJoinDate" style="font-size:13px;font-weight:700;color:var(--primary);">-</div></div>
+            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:9px;padding:7px;font-size:11px;"><b>Left / Right Team (Total)</b><div id="infoLRTeam" style="font-size:13px;font-weight:700;color:var(--ok);">0 / 0</div></div>
+            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:9px;padding:7px;font-size:11px;"><b>Left / Right Direct</b><div id="infoLRDir" style="font-size:13px;font-weight:700;color:#0369a1;">0 / 0</div></div>
+            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:9px;padding:7px;font-size:11px;"><b>Total Paid Training Fee</b><div id="infoTrainPaid" style="font-size:13px;font-weight:700;color:var(--warn);">₹0.00</div></div>
+            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:9px;padding:7px;font-size:11px;"><b>Ride PV (1% Reserve)</b><div id="infoRidePv" style="font-size:13px;font-weight:700;color:var(--accent);">0.00 PV</div></div>
+          </div>
           <div class="grid2">
             <div><label>Full Name</label><input id="edName" /></div>
             <div><label>Mobile (10 digits)</label><input id="edMobile" maxlength="10" /></div>
@@ -215,8 +222,8 @@
         </div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Plan ID</th><th>Name</th><th>Mobile</th><th>PAN</th><th>L / R PV</th><th>Cash ₹</th><th class="no-print">Actions</th></tr></thead>
-            <tbody id="mTbody"><tr><td colspan="7">Loading...</td></tr></tbody>
+            <thead><tr><th>Plan ID</th><th>Name</th><th>Mobile</th><th>Joined</th><th>L / R PV</th><th>Ride PV</th><th>Cash ₹</th><th class="no-print">Actions</th></tr></thead>
+            <tbody id="mTbody"><tr><td colspan="8">Loading...</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -282,7 +289,7 @@
     import { app, auth, onAuthStateChanged, PORTAL_CONFIG, calculatePayoutWaterfall } from "./config.js";
     import {
       getFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
-      query, orderBy, limit, getDocs, increment, serverTimestamp
+      query, where, orderBy, limit, getDocs, increment, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const fdb = getFirestore(app);
@@ -538,6 +545,48 @@
       document.getElementById("edNomRel").value = m["nomineeRel"] || "";
       document.getElementById("edAddress").value = m["address"] || "";
       setMsg("mSearchMsg", `Loaded ${cleanId}.`, "ok");
+      // Populate Joining Date, Ride PV, L/R Team Count, Total Paid Training Fee
+      try {
+        const ts = m["createdAt"];
+        const jDate = ts && typeof ts.toDate === "function" ? ts.toDate().toLocaleDateString("en-IN") : "-";
+        document.getElementById("infoJoinDate").textContent = jDate;
+        document.getElementById("infoRidePv").textContent = `${Number(m["ridePv"] || 0).toFixed(2)} PV`;
+        document.getElementById("infoLRTeam").textContent = "...";
+        document.getElementById("infoLRDir").textContent = "...";
+        document.getElementById("infoTrainPaid").textContent = "...";
+        const [mSnap, tSnap] = await Promise.all([
+          getDocs(query(collection(fdb, "members"), where("planCode", "==", m["planCode"] || "CP10"), limit(1000))),
+          getDocs(query(collection(fdb, "training_requests"), where("memberId", "==", cleanId), limit(200)))
+        ]);
+        const byParent = {};
+        let dirL = 0, dirR = 0;
+        mSnap.forEach(s2 => {
+          const d2 = s2["data"]();
+          const id2 = String(d2["displayId"] || s2["id"]).toUpperCase();
+          if (id2 === cleanId) return;
+          const pid2 = String(d2["parentId"] || "").toUpperCase();
+          const sp2 = String(d2["sponsorId"] || "").toUpperCase();
+          const side2 = d2["placement"] === "RIGHT" ? "RIGHT" : "LEFT";
+          if (pid2) { if (!byParent[pid2]) byParent[pid2] = []; byParent[pid2].push({ id: id2, side: side2 }); }
+          if (sp2 === cleanId) { if (side2 === "RIGHT") dirR++; else dirL++; }
+        });
+        const countSub = (roots) => {
+          const seen = new Set(); const st = [...roots];
+          while (st.length) { const c = st.pop(); if (!c || seen.has(c)) continue; seen.add(c); (byParent[c] || []).forEach(k => { if (!seen.has(k["id"])) st.push(k["id"]); }); }
+          return seen.size;
+        };
+        const kids = byParent[cleanId] || [];
+        const totL = countSub(kids.filter(k => k["side"] === "LEFT").map(k => k["id"]));
+        const totR = countSub(kids.filter(k => k["side"] === "RIGHT").map(k => k["id"]));
+        document.getElementById("infoLRTeam").textContent = `${totL} / ${totR}`;
+        document.getElementById("infoLRDir").textContent = `${dirL} / ${dirR}`;
+        let paidSum = 0;
+        tSnap.forEach(s3 => { const d3 = s3["data"](); if (d3["status"] === "APPROVED") paidSum += Number(d3["amount"] || 0); });
+        document.getElementById("infoTrainPaid").textContent = `₹${paidSum.toFixed(2)}`;
+      } catch (_) {
+        document.getElementById("infoLRTeam").textContent = "N/A";
+        document.getElementById("infoTrainPaid").textContent = "N/A";
+      }
       setMsg("mEditMsg", "Changes karke Save Changes dabayein.");
     }
 
@@ -626,17 +675,20 @@
       const tb = document.getElementById("mTbody");
       try {
         const snap = await getDocs(query(collection(fdb, "members"), orderBy("createdAt", "desc"), limit(PAGE)));
-        if (snap.empty) { tb.innerHTML = '<tr><td colspan="7">No members yet.</td></tr>'; return; }
+        if (snap.empty) { tb.innerHTML = '<tr><td colspan="8">No members yet.</td></tr>'; return; }
         tb.innerHTML = "";
         snap.forEach(s => {
           const m = s["data"]();
+          const ts = m["createdAt"];
+          const jDate = ts && typeof ts.toDate === "function" ? ts.toDate().toLocaleDateString("en-IN") : "-";
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td style="font-weight:700;">${s["id"]}</td>
             <td>${m["name"] || "-"}</td>
             <td>${m["mobile"] || "-"}</td>
-            <td>${m["pan"] || "-"}</td>
+            <td style="font-size:11px;">${jDate}</td>
             <td>${m["leftPv"] || 0} / ${m["rightPv"] || 0}</td>
+            <td>${Number(m["ridePv"] || 0).toFixed(2)}</td>
             <td>₹${Number(m["cashWallet"] || 0).toFixed(0)}</td>
             <td class="no-print"><button class="inline sec" data-editm="${s["id"]}">Edit</button></td>`;
           tb.appendChild(tr);
@@ -646,7 +698,7 @@
           document.getElementById("mSearchId").value = mid;
           loadMemberIntoEditor(mid);
         }));
-      } catch (e) { tb.innerHTML = `<tr><td colspan="7">${e["message"]}</td></tr>`; }
+      } catch (e) { tb.innerHTML = `<tr><td colspan="8">${e["message"]}</td></tr>`; }
     }
     document.getElementById("btnLoadMembers").addEventListener("click", loadMembers);
 
