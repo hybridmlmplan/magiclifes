@@ -4,44 +4,97 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Magiclifes — Unified Learning, Products & Mobility Portal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230f4c81'/%3E%3Cstop offset='100%25' stop-color='%230ea5a4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 44V20h7l9 14 9-14h7v24h-7V31l-7 11h-4l-7-11v13h-7z' fill='%23fff'/%3E%3C/svg%3E" />
   <style>
-    :root { --bg:#f4f7fb; --card:#fff; --primary:#0f4c81; --accent:#0ea5a4; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --danger:#dc2626; --ok:#15803d; }
+    :root {
+      --bg:#f1f5f9;
+      --card:#ffffff;
+      --primary:#0f4c81;
+      --primary-dark:#0b3a63;
+      --accent:#0ea5a4;
+      --accent-dark:#0f766e;
+      --text:#0f172a;
+      --muted:#64748b;
+      --border:#e2e8f0;
+      --danger:#dc2626;
+      --ok:#15803d;
+      --radius:14px;
+    }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
-    header { background:linear-gradient(135deg,#0f4c81,#0ea5a4); color:#fff; padding:18px 16px; }
-    header h1 { margin:0; font-size:22px; }
-    header p { margin:4px 0 0; font-size:13px; opacity:.92; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; -webkit-font-smoothing:antialiased; }
+    a { color:inherit; }
+
+    /* Top Brand Bar + Hero */
+    .hero {
+      background:linear-gradient(135deg,#0b3a63 0%,#0f4c81 52%,#0d9488 100%);
+      color:#fff;
+      padding:18px 16px 26px;
+      position:relative;
+      overflow:hidden;
+    }
+    .hero-inner { max-width:980px; margin:0 auto; position:relative; z-index:1; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+    .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:#fff; }
+    .brand-logo { width:38px; height:38px; border-radius:11px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28); display:flex; align-items:center; justify-content:center; flex:0 0 auto; }
+    .brand-name { font-size:19px; font-weight:800; letter-spacing:-.02em; line-height:1.1; }
+    .brand-sub { font-size:11px; opacity:.85; }
+    .live-pill { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:700; padding:5px 10px; border-radius:999px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.24); white-space:nowrap; }
+    .live-dot { width:7px; height:7px; border-radius:50%; background:#4ade80; box-shadow:0 0 0 3px rgba(74,222,128,.25); }
+    .hero-copy h1 { margin:0 0 6px; font-size:24px; line-height:1.2; letter-spacing:-.02em; }
+    .hero-copy p { margin:0 0 16px; font-size:13.5px; opacity:.92; max-width:600px; }
+    .hero-actions { display:flex; flex-wrap:wrap; gap:10px; }
+    .cta-btn {
+      display:inline-flex; align-items:center; justify-content:center; gap:7px;
+      padding:11px 16px; border-radius:11px; text-decoration:none;
+      font-size:13.5px; font-weight:700; transition:transform .12s, background .12s;
+    }
+    .cta-btn:active { transform:translateY(1px); }
+    .cta-primary { background:#fff; color:var(--primary-dark); box-shadow:0 4px 12px rgba(15,23,42,.18); }
+    .cta-primary:hover { background:#f8fafc; }
+    .cta-secondary { background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.32); }
+    .cta-secondary:hover { background:rgba(255,255,255,.22); }
+
+    /* Layout */
     .container { max-width:980px; margin:0 auto; padding:14px; }
     .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:14px; }
-    .nav-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-    .nav-tile { display:block; text-decoration:none; background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px; color:var(--text); transition:transform .12s, border-color .12s; }
-    .nav-tile:hover { border-color:var(--primary); transform:translateY(-1px); }
-    .nav-tile strong { display:block; font-size:14px; color:var(--primary); margin-bottom:2px; }
-    .nav-tile span { display:block; font-size:11px; color:var(--muted); }
-    .nav-tile.admin-tile strong { color:#1e293b; }
-    .nav-tile.ride-tile strong { color:#0f766e; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; box-shadow:0 2px 8px rgba(15,23,42,.04); }
-    .card h2 { margin:0 0 10px; font-size:17px; color:var(--primary); }
-    label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px; }
-    input,select,button { width:100%; padding:10px 12px; border-radius:10px; font-size:14px; }
-    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
-    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:12px; }
-    button.secondary { background:var(--accent); }
-    .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#e0f2fe; color:#0369a1; margin:2px 4px 2px 0; }
-    .result { margin-top:12px; padding:10px 12px; border-radius:10px; font-size:13px; background:#f8fafc; border:1px solid var(--border); }
-    .result.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
-    .result.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
-    .plan-list { display:grid; gap:8px; margin-top:8px; }
-    .plan-item { padding:10px; border:1px solid var(--border); border-radius:10px; background:#f8fafc; font-size:13px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; box-shadow:0 2px 10px rgba(15,23,42,.04); margin-bottom:14px; }
+    .card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+    .card h2 { margin:0; font-size:16.5px; color:var(--primary-dark); letter-spacing:-.01em; }
+    .section-sub { font-size:12px; color:var(--muted); margin:2px 0 0; }
+
+    /* Portal Navigation Grid */
+    .nav-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:10px; }
+    .nav-tile {
+      display:flex; align-items:flex-start; gap:11px; text-decoration:none;
+      background:#f8fafc; border:1px solid var(--border); border-radius:12px;
+      padding:13px 12px; color:var(--text); transition:transform .12s, border-color .12s, box-shadow .12s;
+    }
+    .nav-tile:hover { border-color:var(--primary); transform:translateY(-1px); box-shadow:0 4px 12px rgba(15,76,129,.08); background:#fff; }
+    .tile-icon {
+      width:36px; height:36px; border-radius:10px; flex:0 0 auto;
+      display:flex; align-items:center; justify-content:center;
+      background:#e0f2fe; color:var(--primary);
+    }
+    .nav-tile.teal .tile-icon { background:#ccfbf1; color:var(--accent-dark); }
+    .nav-tile.indigo .tile-icon { background:#e0e7ff; color:#3730a3; }
+    .nav-tile.amber .tile-icon { background:#fef3c7; color:#b45309; }
+    .tile-text strong { display:block; font-size:14px; color:var(--text); margin-bottom:2px; }
+    .tile-text span { display:block; font-size:11.5px; color:var(--muted); line-height:1.35; }
+
+    /* Live News Banner */
     .news-banner { display:none; margin-bottom:14px; background:#fffbeb; border:1px solid #fcd34d; border-left:5px solid #d97706; border-radius:12px; padding:14px 16px; box-shadow:0 2px 8px rgba(217,119,6,.08); }
     .news-banner h2 { margin:0 0 6px; font-size:15px; color:#92400e; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
     .news-banner .news-tag { background:#fef3c7; color:#b45309; border:1px solid #fcd34d; border-radius:999px; padding:2px 8px; font-size:10px; font-weight:700; letter-spacing:.03em; }
     .news-banner .news-body { margin:0; font-size:13px; color:#78350f; white-space:pre-wrap; word-break:break-word; }
-    .yt-section { display:none; margin-bottom:14px; }
+
+    /* YouTube Gallery */
+    .yt-section { display:none; }
+    .yt-sub-btn { display:none; align-items:center; gap:6px; background:#dc2626; color:#fff; text-decoration:none; font-size:12px; font-weight:700; padding:7px 12px; border-radius:999px; white-space:nowrap; }
+    .yt-sub-btn:hover { background:#b91c1c; }
     .yt-player-wrap { display:none; margin-bottom:12px; background:#0f172a; border-radius:12px; overflow:hidden; border:1px solid var(--border); }
     .yt-player-bar { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; background:#1e293b; color:#fff; font-size:12px; }
     .yt-player-bar a { color:#7dd3fc; text-decoration:none; font-weight:600; }
-    .yt-close-btn { width:auto; margin:0; padding:4px 10px; font-size:11px; border-radius:6px; background:#dc2626; color:#fff; }
+    .yt-close-btn { width:auto; margin:0; padding:4px 10px; font-size:11px; border-radius:6px; background:#dc2626; color:#fff; border:none; font-weight:700; cursor:pointer; }
     .yt-frame-box { position:relative; width:100%; padding-top:56.25%; }
     .yt-frame-box iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
     .yt-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; }
@@ -52,14 +105,85 @@
     .yt-play { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,.28); }
     .yt-play span { width:40px; height:28px; border-radius:8px; background:rgba(220,38,38,.94); color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; padding-left:2px; box-shadow:0 2px 8px rgba(0,0,0,.3); }
     .yt-title { padding:8px 10px; font-size:12px; font-weight:600; color:var(--text); line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-    footer { text-align:center; font-size:12px; color:var(--muted); padding:20px 12px; }
+
+    /* Plans Grid */
+    .plan-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
+    .plan-card { padding:14px; border:1px solid var(--border); border-radius:12px; background:#f8fafc; display:flex; flex-direction:column; gap:6px; }
+    .plan-card .plan-tag { display:inline-block; align-self:flex-start; font-size:10.5px; font-weight:800; letter-spacing:.03em; padding:3px 8px; border-radius:999px; background:#e0f2fe; color:#0369a1; }
+    .plan-card.tr .plan-tag { background:#ccfbf1; color:#0f766e; }
+    .plan-card.smpl .plan-tag { background:#e0e7ff; color:#3730a3; }
+    .plan-card strong { font-size:14.5px; color:var(--text); }
+    .plan-card p { margin:0; font-size:12.5px; color:var(--muted); line-height:1.45; }
+
+    /* Forms & Tools */
+    label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px; }
+    input,select,button { width:100%; padding:10px 12px; border-radius:10px; font-size:14px; }
+    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:12px; transition:background .12s; }
+    button:hover { background:var(--primary-dark); }
+    button.secondary { background:var(--accent); }
+    button.secondary:hover { background:var(--accent-dark); }
+    .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#e0f2fe; color:#0369a1; margin:2px 4px 2px 0; }
+    .badge.soft { background:#f1f5f9; color:#334155; }
+    .result { margin-top:12px; padding:10px 12px; border-radius:10px; font-size:13px; background:#f8fafc; border:1px solid var(--border); }
+    .result.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+    .result.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+
+    /* Footer with Admin Links */
+    footer { background:#0f172a; color:#cbd5e1; margin-top:20px; padding:22px 16px; }
+    .footer-inner { max-width:980px; margin:0 auto; }
+    .admin-bar { border-bottom:1px solid #1e293b; padding-bottom:16px; margin-bottom:14px; }
+    .admin-bar-title { font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#94a3b8; margin:0 0 10px; }
+    .admin-links { display:flex; flex-wrap:wrap; gap:8px; }
+    .admin-link {
+      display:inline-flex; align-items:center; gap:6px;
+      text-decoration:none; font-size:12.5px; font-weight:600;
+      padding:8px 12px; border-radius:9px;
+      background:#1e293b; color:#e2e8f0; border:1px solid #334155;
+      transition:border-color .12s, background .12s;
+    }
+    .admin-link:hover { background:#334155; border-color:#475569; color:#fff; }
+    .footer-meta { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:#94a3b8; }
+
+    @media (max-width:480px) {
+      .hero-copy h1 { font-size:21px; }
+      .cta-btn { flex:1 1 100%; }
+      .nav-grid { grid-template-columns:1fr; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="container" style="padding:0;">
-      <h1>Magiclifes</h1>
-      <p>Self Development Training, Products, Franchise & Mobility Portal</p>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="topbar">
+        <a class="brand" href="./index.html">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M4 18V6h3.4l4.6 7.2L16.6 6H20v12h-3.2v-6.4l-3.6 5.5h-2.4l-3.6-5.5V18H4z" fill="#ffffff"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">Magiclifes</div>
+            <div class="brand-sub">Learning • Products • Mobility</div>
+          </div>
+        </a>
+        <span class="live-pill"><span class="live-dot"></span>Cloud Live</span>
+      </div>
+
+      <div class="hero-copy">
+        <h1>One Unified Portal for Training, Franchise &amp; Rides</h1>
+        <p>Manage CP-10, TR-100 &amp; SMPL-190 plans, track 11 parallel boards, place franchise orders, or book 2W &amp; 4W rides from one fast mobile portal.</p>
+        <div class="hero-actions">
+          <a class="cta-btn cta-primary" href="./member.html">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            Member Login &amp; Join
+          </a>
+          <a class="cta-btn cta-secondary" href="./ride.html">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/></svg>
+            Book a Ride (2W / 4W)
+          </a>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -73,51 +197,68 @@
       <p id="newsBody" class="news-body"></p>
     </section>
 
-    <section class="card" style="margin-bottom:14px;">
-      <h2>All Portal Panels (Quick Access)</h2>
+    <!-- MEMBER & PUBLIC PORTAL ACCESS -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Portal Services</h2>
+          <p class="section-sub">Quick access for members, franchisees, riders &amp; pilots</p>
+        </div>
+      </div>
       <div class="nav-grid">
         <a class="nav-tile" href="./member.html">
-          <strong>Member Panel</strong>
-          <span>E-PIN Joining, Training & Wallet</span>
+          <div class="tile-icon" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <div class="tile-text">
+            <strong>Member Panel</strong>
+            <span>E-PIN Joining, Training &amp; Wallet</span>
+          </div>
         </a>
-        <a class="nav-tile" href="./boards.html">
-          <strong>11 Boards & Royalty</strong>
-          <span>Parallel Boards & 18% TR100 Pool</span>
+        <a class="nav-tile indigo" href="./boards.html">
+          <div class="tile-icon" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          </div>
+          <div class="tile-text">
+            <strong>11 Boards &amp; Royalty</strong>
+            <span>Parallel Boards &amp; 18% TR100 Pool</span>
+          </div>
         </a>
-        <a class="nav-tile" href="./franchise.html">
-          <strong>Franchise Panel</strong>
-          <span>Billing Cart & Order Stock</span>
+        <a class="nav-tile amber" href="./franchise.html">
+          <div class="tile-icon" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          </div>
+          <div class="tile-text">
+            <strong>Franchise Panel</strong>
+            <span>Billing Cart &amp; Order Stock</span>
+          </div>
         </a>
-        <a class="nav-tile ride-tile" href="./ride.html">
-          <strong>Ride & Pilot Panel</strong>
-          <span>2W / 4W Booking, OTP & DL Reg</span>
-        </a>
-        <a class="nav-tile admin-tile" href="./admin.html">
-          <strong>Admin & Finance</strong>
-          <span>Products, Order Approval & Profit</span>
-        </a>
-        <a class="nav-tile admin-tile" href="./members-admin.html">
-          <strong>Members & E-PIN</strong>
-          <span>E-PIN Generator & Approvals</span>
-        </a>
-        <a class="nav-tile admin-tile" href="./closing.html">
-          <strong>Closing & Royalty</strong>
-          <span>Daily Binary, 18% Royalty & TDS</span>
+        <a class="nav-tile teal" href="./ride.html">
+          <div class="tile-icon" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          </div>
+          <div class="tile-text">
+            <strong>Ride &amp; Pilot Panel</strong>
+            <span>2W / 4W Booking, OTP &amp; DL Reg</span>
+          </div>
         </a>
       </div>
     </section>
 
     <!-- YOUTUBE VIDEOS GALLERY (Max 10, Admin Controlled) -->
     <section id="ytSection" class="card yt-section">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <h2 style="margin:0;">Official Videos &amp; Updates</h2>
-        <a id="ytSubBtn" href="https://www.youtube.com" target="_blank" rel="noopener" style="display:none;background:#dc2626;color:#fff;text-decoration:none;font-size:12px;font-weight:700;padding:7px 12px;border-radius:999px;white-space:nowrap;">&#128276; Subscribe Channel</a>
+      <div class="card-head">
+        <h2>Official Videos &amp; Updates</h2>
+        <a id="ytSubBtn" class="yt-sub-btn" href="https://www.youtube.com" target="_blank" rel="noopener">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+          Subscribe Channel
+        </a>
       </div>
       <div id="ytPlayerWrap" class="yt-player-wrap">
         <div class="yt-player-bar">
           <span id="ytNowTitle" style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Playing Video</span>
           <div style="display:flex;align-items:center;gap:8px;flex:0 0 auto;">
-            <a id="ytOpenLink" href="https://www.youtube.com" target="_blank" rel="noopener">YouTube ↗</a>
+            <a id="ytOpenLink" href="https://www.youtube.com" target="_blank" rel="noopener">YouTube &#8599;</a>
             <button type="button" id="ytCloseBtn" class="yt-close-btn">Close</button>
           </div>
         </div>
@@ -128,10 +269,59 @@
       <div id="ytGrid" class="yt-grid"></div>
     </section>
 
+    <!-- 3 SEPARATE PLANS -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>3 Separate Plans</h2>
+          <p class="section-sub">One portal with independent IDs and board isolation</p>
+        </div>
+      </div>
+      <div class="plan-grid">
+        <div class="plan-card">
+          <span class="plan-tag">CP-10 • 10 PV</span>
+          <strong>Channel Partner</strong>
+          <p>10 PV binary plan. Weaker side PV resets to ZERO after session closing, 10% Admin Charge, and 4% repurchase bonus in Self Wallet.</p>
+        </div>
+        <div class="plan-card tr">
+          <span class="plan-tag">TR-100 • 100 PV</span>
+          <strong>Self Development Training</strong>
+          <p>Educational Training Fee product with growing Points &amp; Point Closing. Repurchase 4% goes to Sponsor, plus 18% Monthly Royalty Pool for TR-100 achievers.</p>
+        </div>
+        <div class="plan-card smpl">
+          <span class="plan-tag">SMPL-190 • 190 PV</span>
+          <strong>Global SMPL</strong>
+          <p>190 PV binary plan. Weaker side PV resets to ZERO after session closing, 10% Admin Charge, and 4% repurchase bonus in Self Wallet.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOOLS: RIDE ESTIMATOR & CLOUD CHECK -->
     <div class="grid">
-      <section class="card">
+      <section class="card" style="margin-bottom:0;">
+        <h2>Ride &amp; Transport Estimator</h2>
+        <div style="margin:6px 0 2px;">
+          <span class="badge soft">+5% GST</span>
+          <span class="badge soft">&minus;1% PV</span>
+          <span class="badge soft">&minus;10% Admin Charge</span>
+        </div>
+        <label for="rideType">Service Type</label>
+        <select id="rideType">
+          <option value="RIDE_2W">Two-Wheeler (Max 25 km &bull; Min ₹40 &bull; ₹9/km)</option>
+          <option value="RIDE_4W">Four-Wheeler (Min ₹200 up to 10 km &bull; ₹20/km after)</option>
+        </select>
+        <label for="rideKm">Distance (km)</label>
+        <input id="rideKm" type="number" min="0.5" step="0.5" value="15" />
+        <button class="secondary" id="btnCalcRide">Calculate Fare &amp; PV</button>
+        <div id="rideResult" class="result">Enter distance and tap Calculate.</div>
+      </section>
+
+      <section class="card" style="margin-bottom:0;">
         <h2>Cloud Connection Check</h2>
-        <div class="badge">Cloud Firestore Ready</div><div class="badge">Lakhs-Scale Pagination</div>
+        <div style="margin:6px 0 2px;">
+          <span class="badge">Cloud Firestore Ready</span>
+          <span class="badge soft">Lakhs-Scale Pagination</span>
+        </div>
         <label for="loginMobile">Registered Mobile Number (10 digits)</label>
         <input id="loginMobile" type="tel" maxlength="10" placeholder="e.g. 9876543210" />
         <label for="loginPlan">Select Active Plan</label>
@@ -143,33 +333,34 @@
         <button id="btnCheckCloud">Test Firestore Connection</button>
         <div id="cloudStatus" class="result">Status: Ready to test connection with magiclifes-f3ff2.</div>
       </section>
-
-      <section class="card">
-        <h2>Ride & Transport Estimator</h2>
-        <div class="badge">+5% GST</div><div class="badge">−1% PV</div><div class="badge">−10% Admin Charge</div>
-        <label for="rideType">Service Type</label>
-        <select id="rideType">
-          <option value="RIDE_2W">Two-Wheeler (Max 25 km • Min ₹40 • ₹9/km)</option>
-          <option value="RIDE_4W">Four-Wheeler (Min ₹200 up to 10 km • ₹20/km after)</option>
-        </select>
-        <label for="rideKm">Distance (km)</label>
-        <input id="rideKm" type="number" min="0.5" step="0.5" value="15" />
-        <button class="secondary" id="btnCalcRide">Calculate Fare & PV</button>
-        <div id="rideResult" class="result">Enter distance and tap Calculate.</div>
-      </section>
     </div>
-
-    <section class="card" style="margin-top:14px;">
-      <h2>3 Separate Plans (One Portal • Independent IDs)</h2>
-      <div class="plan-list">
-        <div class="plan-item"><strong>CP-10 (Channel Partner):</strong> 10 PV binary plan • Weaker side PV resets to ZERO after session closing • 10% Admin Charge • Repurchase 4% bonus in Self Wallet.</div>
-        <div class="plan-item"><strong>TR-100 (Self Development Training):</strong> Educational Training Fee product with growing Points & discretionary Point Closing Reward • Repurchase 4% to Sponsor • 18% Monthly Royalty Pool for TR-100 achievers.</div>
-        <div class="plan-item"><strong>SMPL-190 (Global SMPL):</strong> 190 PV binary plan • Weaker side PV resets to ZERO after session closing • 10% Admin Charge • Repurchase 4% bonus in Self Wallet.</div>
-      </div>
-    </section>
   </main>
 
-  <footer>Magiclifes Portal • Modular Firebase Architecture</footer>
+  <footer>
+    <div class="footer-inner">
+      <div class="admin-bar">
+        <p class="admin-bar-title">Admin Control Panels (Authorized Access Only)</p>
+        <div class="admin-links">
+          <a class="admin-link" href="./admin.html">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Admin &amp; Finance
+          </a>
+          <a class="admin-link" href="./members-admin.html">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Members &amp; E-PIN
+          </a>
+          <a class="admin-link" href="./closing.html">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Closing &amp; Royalty
+          </a>
+        </div>
+      </div>
+      <div class="footer-meta">
+        <span>&copy; Magiclifes Portal &bull; Modular Firebase Architecture</span>
+        <span>Official Updates, Training &amp; Mobility</span>
+      </div>
+    </div>
+  </footer>
 
   <script type="module">
     import { db, auth, onAuthStateChanged, doc, getDoc, setDoc, serverTimestamp, calculateRideFare } from "./config.js";
@@ -230,7 +421,7 @@
         if (subBtn) {
           if (subUrl) {
             subBtn.href = subUrl;
-            subBtn.style.display = "inline-block";
+            subBtn.style.display = "inline-flex";
           } else {
             subBtn.style.display = "none";
           }
@@ -279,8 +470,7 @@
       }
     }
 
-    let mediaLoaded = false;
-    loadNewsAndVideos().then(() => { mediaLoaded = true; }).catch(() => {});
+    loadNewsAndVideos().catch(() => {});
     onAuthStateChanged(auth, (user) => {
       if (user) loadNewsAndVideos();
     });
@@ -311,12 +501,12 @@
       }
       rideResult.className = "result ok";
       rideResult.innerHTML =
-        `<strong>${res["service"]} (${res["km"]} km)</strong> • SAC ${res["sacCode"]}<br>` +
+        `<strong>${res["service"]} (${res["km"]} km)</strong> &bull; SAC ${res["sacCode"]}<br>` +
         `Base Fare: <strong>₹${res["baseFare"]}</strong><br>` +
         `+ ${res["gstRatePct"]}% GST (Tax Ledger): <strong>+₹${res["gst"]}</strong><br>` +
         `Customer Total Bill: <strong>₹${res["customerTotalBill"]}</strong><br>` +
-        `− Admin Charge (10%): <strong>−₹${res["adminCharge"]}</strong><br>` +
-        `− PV Reserve (1%): <strong>−₹${res["pvReserve"]} (${res["pv"]} PV)</strong><br>` +
+        `&minus; Admin Charge (10%): <strong>&minus;₹${res["adminCharge"]}</strong><br>` +
+        `&minus; PV Reserve (1%): <strong>&minus;₹${res["pvReserve"]} (${res["pv"]} PV)</strong><br>` +
         `Pilot Net Payout: <strong>₹${res["netPartner"]}</strong>`;
     });
   </script>
