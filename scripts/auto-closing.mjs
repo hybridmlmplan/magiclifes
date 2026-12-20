@@ -49,9 +49,10 @@ function getIstSlotInfo() {
   const da = pad2(d.getDate());
   const hh = d.getHours();
   const mm = d.getMinutes();
-  const slotMin = Math.floor(mm / 10) * 10;
-  const inWindow = hh >= 6 && (hh < 21 || (hh === 21 && mm === 0));
-  const slotKey = `AUTO-${y}${mo}${da}-${pad2(hh)}${pad2(slotMin)}`;
+  const inWindow = hh >= 6 && (hh < 21 || (hh === 21 && mm <= 15));
+  const slotHH = hh === 21 ? 21 : hh;
+  const slotMin = hh === 21 ? 0 : Math.floor(mm / 10) * 10;
+  const slotKey = `AUTO-${y}${mo}${da}-${pad2(slotHH)}${pad2(slotMin)}`;
   return { inWindow, slotKey, hh, mm };
 }
 
