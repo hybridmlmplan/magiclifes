@@ -331,6 +331,36 @@
             </table>
           </div>
         </div>
+
+        <div id="memJoinCard" class="card" style="border:2px solid var(--accent);">
+          <h2>Quick Member Joining (Use E-PIN Here)</h2>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">
+            Upar wallet se kisi bhi <b>UNUSED</b> E-PIN par <b>"Join"</b> dabayein — code, plan &amp; aapka Sponsor ID auto-fill ho jayega. Default password <b>1234</b> set hoga. (Joining time: 6:00 AM – 9:00 PM IST.)
+          </div>
+          <div class="grid2">
+            <div>
+              <label>Select Plan *</label>
+              <select id="memJPlan">
+                <option value="CP10">Channel Partner (10 PV)</option>
+                <option value="TR100">Self Development Training (100 PV)</option>
+                <option value="SMPL190">Global SMPL (190 PV)</option>
+              </select>
+            </div>
+            <div><label>E-PIN Code *</label><input id="memJEpin" class="upper" placeholder="Upar se 'Join' dabayein ya type karein" /></div>
+            <div><label>Sponsor ID *</label><input id="memJSponsor" class="upper" placeholder="Aapka Member ID" /></div>
+            <div>
+              <label>Placement Side *</label>
+              <select id="memJSide">
+                <option value="LEFT">LEFT</option>
+                <option value="RIGHT">RIGHT</option>
+              </select>
+            </div>
+            <div><label>Member Full Name *</label><input id="memJName" placeholder="Full Name" /></div>
+            <div><label>Mobile Number (10-digit) *</label><input id="memJMobile" maxlength="10" inputmode="numeric" placeholder="9876543210" /></div>
+          </div>
+          <button type="button" class="ok" id="btnMemJoin">Activate New ID (With E-PIN)</button>
+          <div id="memJoinMsg" class="msg">E-PIN select karein aur details bhar kar Activate dabayein.</div>
+        </div>
       </section>
 
       <!-- TAB: SELF DEVELOPMENT TRAINING FEE -->
@@ -583,7 +613,7 @@
       }
 
       // Lock / unlock submission action buttons when portal is closed
-      ["btnJoin","btnSubmitRefReq","btnConfirmApproveRef","btnSubmitEpinReq","btnBulkTransfer","btnSubmitTraining","btnRequestPtsClose"].forEach(id => {
+      ["btnJoin","btnMemJoin","btnSubmitRefReq","btnConfirmApproveRef","btnSubmitEpinReq","btnBulkTransfer","btnSubmitTraining","btnRequestPtsClose"].forEach(id => {
         const btn = document.getElementById(id);
         if (btn) btn.disabled = closed;
       });
@@ -788,6 +818,8 @@
       const rightUrl = `${base}?ref=${encodeURIComponent(m["displayId"])}&side=RIGHT`;
       document.getElementById("refLeftUrl").textContent = leftUrl;
       document.getElementById("refRightUrl").textContent = rightUrl;
+      const msp = document.getElementById("memJSponsor");
+      if (msp && !msp.value.trim()) msp.value = m["displayId"] || "";
 
       // Profile fields
       document.getElementById("pfName").value = m["name"] || "";
@@ -1066,9 +1098,24 @@
             <td>${r.d["planCode"]}</td>
             <td>${r.d["entryPv"] || 0}</td>
             <td><span class="badge ${r.d["status"]}">${r.d["status"]}</span></td>
-            <td><button type="button" class="inline sec" data-cpypin="${r.code}">Copy</button></td>
+            <td>
+              ${r.d["status"] === "UNUSED" ? `<button type="button" class="inline ok" data-usemypin="${r.code}" data-mypinplan="${r.d["planCode"] || "CP10"}">Join</button>` : ""}
+              <button type="button" class="inline sec" data-cpypin="${r.code}">Copy</button>
+            </td>
           </tr>
         `).join("");
+        tb.querySelectorAll("[data-usemypin]").forEach(b => b.addEventListener("click", () => {
+          const c = b.getAttribute("data-usemypin");
+          const pl = b.getAttribute("data-mypinplan") || "CP10";
+          document.getElementById("memJPlan").value = pl;
+          document.getElementById("memJEpin").value = c;
+          if (currentMember) document.getElementById("memJSponsor").value = currentMember["displayId"] || "";
+          setMsg("memJoinMsg", `E-PIN ${c} (${pl}) auto-fill ho gaya! Name & Mobile bhar kar Activate dabayein.`, "ok");
+          const jc = document.getElementById("memJoinCard");
+          if (jc) jc.scrollIntoView({ behavior: "smooth", block: "start" });
+          const nm = document.getElementById("memJName");
+          if (nm) setTimeout(() => nm.focus(), 250);
+        }));
         tb.querySelectorAll("[data-cpypin]").forEach(b => b.addEventListener("click", async () => {
           const c = b.getAttribute("data-cpypin");
           try { await navigator.clipboard.writeText(c); b.textContent = "Copied!"; setTimeout(() => { b.textContent = "Copy"; }, 1200); }
@@ -1077,6 +1124,49 @@
       } catch (e) { tb.innerHTML = `<tr><td colspan="6">Error: ${e.message}</td></tr>`; }
     }
     document.getElementById("btnReloadMyEpins").addEventListener("click", loadMyEpins);
+    // Quick Member Joining from Logged-in Member E-PIN Wallet
+    document.getElementById("btnMemJoin").addEventListener("click", async () => {
+      if (!currentMember) return;
+      const planCode = document.getElementById("memJPlan").value;
+      const epinCode = document.getElementById("memJEpin").value.trim().toUpperCase();
+      const sponsorId = document.getElementById("memJSponsor").value.trim().toUpperCase() || currentMember["displayId"];
+      const side = document.getElementById("memJSide").value;
+      const name = document.getElementById("memJName").value.trim();
+      const mobile = document.getElementById("memJMobile").value.replace(/\D/g, "");
+      if (!epinCode || !name || mobile.length !== 10 || !sponsorId) {
+        return setMsg("memJoinMsg", "E-PIN, Sponsor ID, Name aur 10-digit Mobile zaroori hai.", "err");
+      }
+      const btn = document.getElementById("btnMemJoin");
+      btn.disabled = true;
+      setMsg("memJoinMsg", "ID activate ho rahi hai...", "");
+      try {
+        const displayId = await createMemberWithEpin({ planCode, name, mobile, sponsorId, parentId: sponsorId, side, epinCode });
+        document.getElementById("memJEpin").value = "";
+        document.getElementById("memJName").value = "";
+        document.getElementById("memJMobile").value = "";
+        const portalUrl = `${window.location.origin}${window.location.pathname}`;
+        const lines = [
+          "*MAGICLIFES — WELCOME NEW MEMBER*",
+          `Member ID: ${displayId}`,
+          `Password: 1234 (Login ke baad change karein)`,
+          `Plan: ${planCode}`,
+          `Name: ${name}`,
+          `Mobile: ${mobile}`,
+          `Sponsor: ${sponsorId} (${side})`,
+          `E-PIN Used: ${epinCode}`,
+          `Login: ${portalUrl}`
+        ];
+        setMsg("memJoinMsg", `ID Activate ho gayi: ${displayId} (Password: 1234).`, "ok");
+        openShareBox(`New ID Report — ${displayId}`, lines.join("\n"), mobile);
+        loadMyEpins();
+        loadMyTeam();
+      } catch (e) {
+        setMsg("memJoinMsg", e["message"], "err");
+      } finally {
+        applyPortalMode(livePortalMode);
+      }
+    });
+
     document.getElementById("btnSelectAllUnused").addEventListener("click", () => {
       document.querySelectorAll(".epchk").forEach(c => { c.checked = true; });
     });
