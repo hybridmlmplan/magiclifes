@@ -91,8 +91,13 @@
         <div id="autoClosingBar" class="msg" style="margin-top:8px;">
           <b>Mode:</b> Loading...
         </div>
+        <div id="autoLiveMeta" style="font-size:11px;color:var(--muted);margin-top:5px;">IST Clock: --:--:-- • Status: Ready</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+          <button type="button" class="inline sec" id="btnWakeLock">Keep Screen Awake (Testing)</button>
+          <button type="button" class="inline warn" id="btnForceAutoSlot">Test Auto-Slot Now (ALL 3 Plans)</button>
+        </div>
         <div style="font-size:11px;color:var(--muted);margin-top:6px;">
-          Auto Closing active hone par <b>6:00 AM se 9:00 PM IST</b> tak har <b>10 minutes</b> par <b>CP10, TR100, SMPL190</b> ki board-isolated closing chalegi (Firestore lock se double closing nahi hogi). Free browser mode mein kam se kam 1 Admin tab khula rakhein.
+          Auto Closing active hone par <b>6:00 AM se 9:00 PM IST</b> tak har <b>10 minutes</b> par <b>CP10, TR100, SMPL190</b> ki board-isolated closing chalegi (Firestore lock se double closing nahi hogi). <b>Note:</b> Free Firebase (Spark) plan mein cloud server cron nahi hota — isliye kam se kam 1 Admin tab khula (ya phone screen awake) rakhein.
         </div>
       </div>
 
@@ -367,7 +372,15 @@
           const nxtKey = String(r["board"] + 1);
           upd[`boards.${nxtKey}.active`] = true;
           const mSnap = await getDoc(doc(fdb, "members", r["id"]));
-          const curB = mSnap.exists() ? Number(mSnap["data"]()["currentBoard"] || 1) : 1;
+          const md = mSnap.exists() ? mSnap["data"]() : {};
+          const curB = Number(md["currentBoard"] || 1);
+          const nxtObj = (md["boards"] || {})[nxtKey];
+          if (!nxtObj) {
+            upd[`boards.${nxtKey}.leftPv`] = 0;
+            upd[`boards.${nxtKey}.rightPv`] = 0;
+            upd[`boards.${nxtKey}.cyclePairs`] = 0;
+            upd[`boards.${nxtKey}.totalPairs`] = 0;
+          }
           if (r["board"] + 1 > curB) upd["currentBoard"] = r["board"] + 1;
         }
         if (r["isCash"]) {
@@ -581,15 +594,22 @@
             const addR = Math.max(0, Number(((calcR[key] || 0) - curTotR).toFixed(2)));
             if (addL > 0 || addR > 0) {
               const upd = {};
+              const curB = Math.min(11, Math.max(1, Number(m["currentBoard"] || 1)));
               if (addL > 0) {
                 upd["leftPv"] = increment(addL);
                 upd["totalLeftPv"] = increment(addL);
-                upd["boards.1.leftPv"] = increment(addL);
+                for (let b = 1; b <= curB; b++) {
+                  upd[`boards.${b}.active`] = true;
+                  upd[`boards.${b}.leftPv`] = increment(addL);
+                }
               }
               if (addR > 0) {
                 upd["rightPv"] = increment(addR);
                 upd["totalRightPv"] = increment(addR);
-                upd["boards.1.rightPv"] = increment(addR);
+                for (let b = 1; b <= curB; b++) {
+                  upd[`boards.${b}.active`] = true;
+                  upd[`boards.${b}.rightPv`] = increment(addR);
+                }
               }
               await updateDoc(doc(fdb, "members", map[key].id), upd);
               updatedCount++;
@@ -661,59 +681,133 @@
       }
     }
 
-    async function runAutoClosingTick() {
-      if (closingMode !== "AUTO_10MIN" || autoRunBusy) return;
+    let lastAutoStatus = "Ready";
+    let wakeLockObj = null;
+
+    function updateAutoLiveMeta() {
+      const el = document.getElementById("autoLiveMeta");
+      if (!el) return;
+      const now = getIstNow();
+      const info = getIstSlotInfo(now);
+      const tStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())} IST`;
+      const cMin = pad2(Math.floor(info.secToNext / 60));
+      const cSec = pad2(info.secToNext % 60);
+      el.textContent = `IST Clock: ${tStr} • Slot: ${info.slotKey} • Next: ${cMin}:${cSec} • ${lastAutoStatus}`;
+    }
+
+    async function runAutoClosingSlot(forceRun = false) {
+      if (autoRunBusy) return;
       const info = getIstSlotInfo(getIstNow());
       paintClosingModeUi();
-      if (!info.inWindow) return;
-      if (info.slotKey === lastAutoSlotKey) return;
+      if (!forceRun) {
+        if (closingMode !== "AUTO_10MIN") return;
+        if (!info.inWindow) { lastAutoStatus = "Outside 6 AM–9 PM IST"; updateAutoLiveMeta(); return; }
+        if (info.slotKey === lastAutoSlotKey) { lastAutoStatus = `Slot ${info.slotKey} done`; updateAutoLiveMeta(); return; }
+      }
 
       autoRunBusy = true;
+      lastAutoStatus = forceRun ? "Testing current slot..." : `Running ${info.slotKey}...`;
+      updateAutoLiveMeta();
       try {
-        // Atomic Firestore lock so 2 open Admin tabs NEVER double-close the same 10-min slot
-        const lockRef = doc(fdb, "settings", "closingLock");
-        const acquired = await runTransaction(fdb, async (tx) => {
-          const snap = await tx.get(lockRef);
-          const cur = snap.exists() ? (snap["data"]()["lastSlotKey"] || "") : "";
-          if (cur === info.slotKey) return false;
-          tx.set(lockRef, { lastSlotKey: info.slotKey, updatedAtMs: Date["now"](), updatedAt: serverTimestamp() }, { merge: true });
-          return true;
-        });
-        lastAutoSlotKey = info.slotKey;
-        if (!acquired) {
-          paintClosingModeUi();
-          return;
+        if (!forceRun) {
+          const lockRef = doc(fdb, "settings", "closingLock");
+          const acquired = await runTransaction(fdb, async (tx) => {
+            const snap = await tx.get(lockRef);
+            const cur = snap.exists() ? (snap["data"]()["lastSlotKey"] || "") : "";
+            if (cur === info.slotKey) return false;
+            tx.set(lockRef, { lastSlotKey: info.slotKey, updatedAtMs: Date["now"](), updatedAt: serverTimestamp() }, { merge: true });
+            return true;
+          });
+          if (!acquired) {
+            lastAutoSlotKey = info.slotKey;
+            lastAutoStatus = `Already closed (${info.slotKey})`;
+            paintClosingModeUi();
+            updateAutoLiveMeta();
+            return;
+          }
         }
 
         const tdsPct = Number(document.getElementById("binTds").value || 5);
         const plans = ["CP10", "TR100", "SMPL190"];
         let totalPairs = 0;
         const summary = [];
+        const stamp = forceRun ? `TEST-${String(Date["now"]()).slice(-5)}` : info.slotKey;
         for (const pCode of plans) {
           const rows = await computeBinaryRows(pCode, tdsPct);
           if (!rows.length) continue;
-          const closingNo = `${info.slotKey}-${pCode}`;
-          const res = await executeBinaryRows(pCode, rows, closingNo, "AUTO_10MIN_BINARY");
+          const closingNo = `${stamp}-${pCode}`;
+          const res = await executeBinaryRows(pCode, rows, closingNo, forceRun ? "AUTO_TEST_BINARY" : "AUTO_10MIN_BINARY");
           totalPairs += res.count;
           summary.push(`${pCode}:${res.count}`);
         }
+        if (!forceRun) lastAutoSlotKey = info.slotKey;
+        lastAutoStatus = totalPairs > 0 ? `Closed (${summary.join(", ")})` : "0 matchable pairs";
         setMsg("binMsg", totalPairs > 0
-          ? `Auto Closing (${info.slotKey}) complete! Matched pairs: ${summary.join(", ")}`
-          : `Auto Closing (${info.slotKey}): Koi matchable pair nahi mila (skipped).`, "ok");
+          ? `Auto Closing (${stamp}) complete! Matched pairs: ${summary.join(", ")}`
+          : `Auto Closing (${stamp}): Koi matchable pair nahi mila (0 pairs).`, "ok");
         paintClosingModeUi();
+        updateAutoLiveMeta();
       } catch (e) {
-        setMsg("binMsg", "Auto Closing error: " + e["message"], "err");
+        lastAutoStatus = "Error: " + e["message"];
+        setMsg("binMsg", "Auto Closing error (will retry): " + e["message"], "err");
+        updateAutoLiveMeta();
       } finally {
         autoRunBusy = false;
       }
     }
 
+    async function runAutoClosingTick() {
+      return runAutoClosingSlot(false);
+    }
+
     function ensureAutoTicker() {
       if (autoTicker) return;
       autoTicker = setInterval(() => {
-        if (closingMode === "AUTO_10MIN") runAutoClosingTick();
-      }, 5000);
+        updateAutoLiveMeta();
+        if (closingMode === "AUTO_10MIN") {
+          paintClosingModeUi();
+          runAutoClosingSlot(false);
+        }
+      }, 1000);
+      // Immediate catch-up whenever phone unlocks or user returns to this tab
+      const catchUp = () => {
+        updateAutoLiveMeta();
+        if (closingMode === "AUTO_10MIN") runAutoClosingSlot(false);
+      };
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
+      window.addEventListener("focus", catchUp);
+      window.addEventListener("pageshow", catchUp);
+      window.addEventListener("online", catchUp);
     }
+
+    document.getElementById("btnForceAutoSlot").addEventListener("click", async () => {
+      if (!confirm("ALL 3 Plans (CP10, TR100, SMPL190) ka Auto-Closing pipeline abhi test run karein? (10-min slot wait kiye bina)")) return;
+      await runAutoClosingSlot(true);
+    });
+
+    document.getElementById("btnWakeLock").addEventListener("click", async () => {
+      const btn = document.getElementById("btnWakeLock");
+      try {
+        if (wakeLockObj) {
+          await wakeLockObj.release();
+          wakeLockObj = null;
+          btn.textContent = "Keep Screen Awake (Testing)";
+          return;
+        }
+        if (!("wakeLock" in navigator)) {
+          setMsg("binMsg", "Is browser mein Screen Wake Lock supported nahi hai — phone display timeout badha dein.", "");
+          return;
+        }
+        wakeLockObj = await navigator.wakeLock.request("screen");
+        btn.textContent = "Screen Awake: ON (Tap to Off)";
+        wakeLockObj.addEventListener("release", () => {
+          wakeLockObj = null;
+          btn.textContent = "Keep Screen Awake (Testing)";
+        });
+      } catch (e) {
+        setMsg("binMsg", "Wake Lock error: " + e["message"], "err");
+      }
+    });
 
     async function setClosingMode(nextMode) {
       closingMode = nextMode;
@@ -746,7 +840,9 @@
         }
       } catch (e) { console.error(e); }
       paintClosingModeUi();
+      updateAutoLiveMeta();
       ensureAutoTicker();
+      if (closingMode === "AUTO_10MIN") runAutoClosingSlot(false);
     }
 
     document.getElementById("btnModeAuto").addEventListener("click", () => {
