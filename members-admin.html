@@ -767,9 +767,14 @@
         if (!pSnap.exists()) break;
         const pd = pSnap["data"]();
         if (pd["planCode"] && pd["planCode"] !== planCode) break;
+        const curB = Math.min(11, Math.max(1, Number(pd["currentBoard"] || 1)));
         const upd = curSide === "RIGHT"
-          ? { rightPv: increment(pv), totalRightPv: increment(pv), "boards.1.rightPv": increment(pv) }
-          : { leftPv: increment(pv), totalLeftPv: increment(pv), "boards.1.leftPv": increment(pv) };
+          ? { rightPv: increment(pv), totalRightPv: increment(pv) }
+          : { leftPv: increment(pv), totalLeftPv: increment(pv) };
+        for (let b = 1; b <= curB; b++) {
+          upd[`boards.${b}.active`] = true;
+          upd[curSide === "RIGHT" ? `boards.${b}.rightPv` : `boards.${b}.leftPv`] = increment(pv);
+        }
         await updateDoc(pRef, upd);
         curParent = String(pd["parentId"] || "").trim().toUpperCase();
         curSide = pd["placement"] === "RIGHT" ? "RIGHT" : "LEFT";
@@ -984,6 +989,9 @@
           status: document.getElementById("edStatus").value,
           leftPv: Number(document.getElementById("edLpv").value) || 0,
           rightPv: Number(document.getElementById("edRpv").value) || 0,
+          "boards.1.active": true,
+          "boards.1.leftPv": Number(document.getElementById("edLpv").value) || 0,
+          "boards.1.rightPv": Number(document.getElementById("edRpv").value) || 0,
           totalLeftPv: Number(document.getElementById("edTLpv").value) || 0,
           totalRightPv: Number(document.getElementById("edTRpv").value) || 0,
           cashWallet: Number(document.getElementById("edCash").value) || 0,
