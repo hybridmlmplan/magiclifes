@@ -752,6 +752,31 @@
     document.getElementById("admEpFilterSearch").addEventListener("input", renderAdmEpinGrid);
 
     // QUICK MEMBER JOINING FROM ADMIN E-PIN PAGE (ATOMIC, NO 9 PM LOCK)
+    async function creditUplinePv(planCode, startParentId, startSide, pvAmt) {
+      const pv = Number(pvAmt || 0);
+      if (pv <= 0) return;
+      let curParent = String(startParentId || "").trim().toUpperCase();
+      let curSide = startSide === "RIGHT" ? "RIGHT" : "LEFT";
+      const visited = new Set();
+      let steps = 0;
+      while (curParent && curParent !== "ROOT" && steps < 200) {
+        if (visited.has(curParent)) break;
+        visited.add(curParent);
+        const pRef = doc(fdb, "members", curParent);
+        const pSnap = await getDoc(pRef);
+        if (!pSnap.exists()) break;
+        const pd = pSnap["data"]();
+        if (pd["planCode"] && pd["planCode"] !== planCode) break;
+        const upd = curSide === "RIGHT"
+          ? { rightPv: increment(pv), totalRightPv: increment(pv), "boards.1.rightPv": increment(pv) }
+          : { leftPv: increment(pv), totalLeftPv: increment(pv), "boards.1.leftPv": increment(pv) };
+        await updateDoc(pRef, upd);
+        curParent = String(pd["parentId"] || "").trim().toUpperCase();
+        curSide = pd["placement"] === "RIGHT" ? "RIGHT" : "LEFT";
+        steps++;
+      }
+    }
+
     document.getElementById("btnAdmJoin").addEventListener("click", async () => {
       const planCode = document.getElementById("admJPlan").value;
       const epinCode = document.getElementById("admJEpin").value.trim().toUpperCase();
@@ -774,7 +799,7 @@
         const userRef = doc(fdb, "users", mobile);
         const statsRef = doc(fdb, "stats", "global");
 
-        const displayId = await runTransaction(fdb, async (tx) => {
+        const txRes = await runTransaction(fdb, async (tx) => {
           const eSnap = await tx.get(epinRef);
           if (!eSnap.exists()) throw new Error("Invalid E-PIN code.");
           const ep = eSnap["data"]();
@@ -790,6 +815,7 @@
           const mSnap = await tx.get(memberRef);
           if (mSnap.exists()) throw new Error(`ID collision detected (${newId}). Dobara try karein.`);
 
+          const entryPvVal = Number(ep["entryPv"] || pCfg["entryPv"] || 0);
           tx.set(counterRef, { next: nextNum + 1 }, { merge: true });
           tx.update(epinRef, { status: "USED", usedBy: newId, usedAt: serverTimestamp() });
           tx.set(memberRef, {
@@ -800,18 +826,27 @@
             sponsorId, parentId: sponsorId,
             placement: side === "RIGHT" ? "RIGHT" : "LEFT",
             epinCode,
-            entryPv: ep["entryPv"] || pCfg["entryPv"],
+            entryPv: entryPvVal,
             currentBoard: 1,
+            cashWallet: 0,
+            upgradeWallet: 0,
             walletBalance: 0,
-            trainingPointsPrincipal: 0,
+            trainingPointsPrincipal: planCode === "TR100" ? (entryPvVal || 100) : 0,
             trainingPointsUpdatedAtMs: Date["now"](),
             leftPv: 0, rightPv: 0,
+            totalLeftPv: 0, totalRightPv: 0,
             createdAt: serverTimestamp()
           });
           tx.set(userRef, { name, mobile, updatedAt: serverTimestamp() }, { merge: true });
           tx.set(statsRef, { totalMembers: increment(1) }, { merge: true });
-          return newId;
+          return { newId, entryPvVal };
         });
+        const displayId = txRes.newId;
+
+        // Auto-credit upline leftPv / rightPv (plan-isolated binary tree, loop-safe)
+        try {
+          await creditUplinePv(planCode, sponsorId || "ROOT", side === "RIGHT" ? "RIGHT" : "LEFT", txRes.entryPvVal);
+        } catch (errPv) { console.error("Upline PV credit error:", errPv); }
 
         document.getElementById("admJEpin").value = "";
         document.getElementById("admJName").value = "";
