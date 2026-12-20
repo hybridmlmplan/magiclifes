@@ -72,6 +72,15 @@
     .pw-eye { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:32px; height:32px; margin:0; padding:0; border:none; border-radius:7px; background:transparent; color:var(--muted); display:flex; align-items:center; justify-content:center; cursor:pointer; }
     .pw-eye:hover,.pw-eye:focus-visible { background:#f1f5f9; color:var(--primary); outline:none; }
     .pw-eye svg { width:18px; height:18px; display:block; pointer-events:none; }
+    .qsw-wrap { margin-top:10px; padding:9px; border-radius:10px; background:#f8fafc; border:1px solid var(--border); }
+    .qsw-head { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px; font-size:11px; font-weight:700; color:var(--primary); }
+    .qsw-plans { display:flex; gap:6px; flex-wrap:wrap; }
+    .qsw-btn { width:auto; margin:0; padding:6px 11px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid var(--border); background:#fff; color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:4px; }
+    .qsw-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .qsw-btn.linked { background:#ecfeff; color:#0f766e; border-color:#5eead4; }
+    .qsw-btn.link-ext { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
+    .qsw-ids { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+    .qsw-form { margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); }
   </style>
 </head>
 <body>
@@ -189,6 +198,32 @@
           <div class="kpi"><div class="lbl">Pending Approvals</div><div class="val" id="kPendingRef">0</div></div>
           <div class="kpi"><div class="lbl">Left Team</div><div class="val" id="kTeamLeft">0</div></div>
           <div class="kpi"><div class="lbl">Right Team</div><div class="val" id="kTeamRight">0</div></div>
+        </div>
+
+        <!-- QUICK SWITCH: CP10 / TR100 / SMPL190 (NO LOGOUT / NO BACK) -->
+        <div id="quickSwitchBar" class="qsw-wrap no-print">
+          <div class="qsw-head">
+            <span>Quick Switch (CP10 / TR100 / SMPL190)</span>
+            <button type="button" class="qsw-btn" id="btnToggleSwitchBox">+ Switch Any ID</button>
+          </div>
+          <div class="qsw-plans">
+            <button type="button" class="qsw-btn" data-qplan="CP10" id="qPlanCP10">CP10</button>
+            <button type="button" class="qsw-btn" data-qplan="TR100" id="qPlanTR100">TR100</button>
+            <button type="button" class="qsw-btn" data-qplan="SMPL190" id="qPlanSMPL190">SMPL190</button>
+            <a class="qsw-btn link-ext" href="./boards.html">Boards &amp; Plans ↗</a>
+          </div>
+          <div id="qswMyIds" class="qsw-ids hidden"></div>
+          <div id="qswMsg" class="msg hidden" style="margin-top:6px;"></div>
+          <div id="qswForm" class="qsw-form hidden">
+            <div class="grid2">
+              <div><label style="margin-top:0;">Member ID (CP / TR / SMPL) *</label><input id="swId" class="upper" placeholder="e.g. TR1001 / SMPL1001" /></div>
+              <div><label style="margin-top:0;">Password *</label><div class="pw-wrap"><input id="swPass" type="password" placeholder="Default: 1234" /><button type="button" class="pw-eye" data-pw-toggle="swPass" aria-label="Show password" title="Show/Hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+            </div>
+            <div class="print-bar" style="margin-top:6px;">
+              <button type="button" class="inline ok" id="btnDoQuickSwitch">Switch ID Now</button>
+              <button type="button" class="inline warn" id="btnCloseSwitchBox">Close</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -498,6 +533,7 @@
     let currentShareText = "";
     let currentSharePhone = "";
     let livePortalMode = "AUTO_9PM";
+    let linkedMemberIds = [];
 
     function setMsg(id, txt, cls = "ok") {
       const el = document.getElementById(id);
@@ -783,6 +819,7 @@
 
     document.getElementById("btnLogout").addEventListener("click", () => {
       currentMember = null;
+      linkedMemberIds = [];
       document.getElementById("dashView").classList.add("hidden");
       document.getElementById("guestView").classList.remove("hidden");
     });
@@ -844,6 +881,7 @@
       loadMyTeam();
       loadMyEpins();
       loadMyTds();
+      loadLinkedIds();
     }
 
     // Referral share buttons
@@ -1423,6 +1461,135 @@
     }
     updateMemberSessionBar();
     setInterval(updateMemberSessionBar, 1000);
+
+    // QUICK SWITCH (CP10 / TR100 / SMPL190 — NO LOGOUT / NO BACK)
+    function updateQuickPlanButtons() {
+      if (!currentMember) return;
+      const activePlan = currentMember["planCode"] || "CP10";
+      ["CP10", "TR100", "SMPL190"].forEach(pl => {
+        const btn = document.getElementById("qPlan" + pl);
+        if (!btn) return;
+        const hasOther = linkedMemberIds.some(x => x["planCode"] === pl && x["displayId"] !== currentMember["displayId"]);
+        btn.className = "qsw-btn" + (activePlan === pl ? " active" : (hasOther ? " linked" : ""));
+        btn.textContent = activePlan === pl ? `${pl} (Active)` : (hasOther ? `${pl} • Open` : pl);
+      });
+    }
+
+    async function switchToMemberDoc(targetData, docId, msgBox = "qswMsg") {
+      currentMember = Object.assign({}, targetData, { id: docId });
+      document.getElementById("qswForm").classList.add("hidden");
+      document.getElementById("swPass").value = "";
+      setMsg(msgBox, `Switched to ${currentMember["displayId"]} (${currentMember["planCode"]})!`, "ok");
+      await renderDashboard();
+    }
+
+    function openInlineSwitchForm(prefillId = "", msgTxt = "") {
+      document.getElementById("qswForm").classList.remove("hidden");
+      if (prefillId) document.getElementById("swId").value = prefillId;
+      document.getElementById("swPass").value = "";
+      if (msgTxt) setMsg("qswMsg", msgTxt, "ok");
+      setTimeout(() => {
+        const focusEl = prefillId ? document.getElementById("swPass") : document.getElementById("swId");
+        if (focusEl) focusEl.focus();
+      }, 150);
+    }
+
+    async function handleLinkedIdClick(item) {
+      if (!currentMember || !item) return;
+      if (item["displayId"] === currentMember["displayId"]) return;
+      const curPass = currentMember["password"] || "1234";
+      const tgtPass = item["password"] || "1234";
+      if (curPass === tgtPass) {
+        await switchToMemberDoc(item, item["id"]);
+      } else {
+        openInlineSwitchForm(item["displayId"], `${item["displayId"]} (${item["planCode"]}) ka password dalein:`);
+      }
+    }
+
+    function renderLinkedIdChips() {
+      const box = document.getElementById("qswMyIds");
+      if (!box || !currentMember) return;
+      const others = linkedMemberIds.filter(x => x["displayId"] !== currentMember["displayId"]);
+      if (!others.length) {
+        box.innerHTML = "";
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      box.innerHTML = `<span style="font-size:10px;color:var(--muted);align-self:center;">Mere Dusre ID:</span>` +
+        others.map(x => `<button type="button" class="qsw-btn linked" data-swid="${x["displayId"]}">${x["displayId"]} (${x["planCode"]})</button>`).join("");
+      box.querySelectorAll("[data-swid]").forEach(b => b.addEventListener("click", () => {
+        const target = others.find(o => o["displayId"] === b.getAttribute("data-swid"));
+        if (target) handleLinkedIdClick(target);
+      }));
+    }
+
+    async function loadLinkedIds() {
+      if (!currentMember) return;
+      linkedMemberIds = [];
+      updateQuickPlanButtons();
+      renderLinkedIdChips();
+      const mob = String(currentMember["mobile"] || "").replace(/\D/g, "");
+      if (mob.length !== 10) return;
+      try {
+        const snap = await getDocs(query(collection(fdb, "members"), where("mobile", "==", mob), limit(30)));
+        const list = [];
+        snap.forEach(s => {
+          const d = s["data"]();
+          const disp = String(d["displayId"] || s["id"]).toUpperCase();
+          list.push(Object.assign({}, d, { id: s["id"], displayId: disp }));
+        });
+        list.sort((a, b) => a["displayId"].localeCompare(b["displayId"]));
+        linkedMemberIds = list;
+      } catch (e) {
+        console.error(e);
+      }
+      updateQuickPlanButtons();
+      renderLinkedIdChips();
+    }
+
+    document.querySelectorAll("[data-qplan]").forEach(btn => btn.addEventListener("click", () => {
+      if (!currentMember) return;
+      const pl = btn.getAttribute("data-qplan");
+      if (pl === currentMember["planCode"]) {
+        setMsg("qswMsg", `Aap pehle se ${currentMember["displayId"]} (${pl}) mein logged in hain.`, "ok");
+        return;
+      }
+      const matches = linkedMemberIds.filter(x => x["planCode"] === pl && x["displayId"] !== currentMember["displayId"]);
+      if (matches.length === 1) {
+        handleLinkedIdClick(matches[0]);
+      } else if (matches.length > 1) {
+        setMsg("qswMsg", `${pl} mein ${matches.length} IDs mile — upar "Mere Dusre ID" chip par tap karein.`, "ok");
+      } else {
+        openInlineSwitchForm("", `Is mobile par ${pl} ID nahi mila. Agar alag ID hai to niche login karein, ya E-PIN tab se ${pl} join karein.`);
+        const jp = document.getElementById("memJPlan");
+        if (jp) jp.value = pl;
+      }
+    }));
+
+    document.getElementById("btnToggleSwitchBox").addEventListener("click", () => {
+      const f = document.getElementById("qswForm");
+      if (f.classList.contains("hidden")) openInlineSwitchForm("");
+      else f.classList.add("hidden");
+    });
+    document.getElementById("btnCloseSwitchBox").addEventListener("click", () => {
+      document.getElementById("qswForm").classList.add("hidden");
+    });
+    document.getElementById("btnDoQuickSwitch").addEventListener("click", async () => {
+      const id = document.getElementById("swId").value.trim().toUpperCase();
+      const pass = document.getElementById("swPass").value;
+      if (!id) return setMsg("qswMsg", "Member ID dalein.", "err");
+      try {
+        const snap = await getDoc(doc(fdb, "members", id));
+        if (!snap.exists()) return setMsg("qswMsg", "Ye Member ID nahi mila.", "err");
+        const m = snap["data"]();
+        const savedPass = m["password"] || "1234";
+        if ((pass || "") !== savedPass) return setMsg("qswMsg", "Password galat hai.", "err");
+        await switchToMemberDoc(m, snap["id"]);
+      } catch (e) {
+        setMsg("qswMsg", e.message, "err");
+      }
+    });
 
     // PASSWORD EYE TOGGLE (LOGIN + CHANGE PASSWORD)
     const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
