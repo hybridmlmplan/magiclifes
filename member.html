@@ -79,8 +79,35 @@
     .qsw-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
     .qsw-btn.linked { background:#ecfeff; color:#0f766e; border-color:#5eead4; }
     .qsw-btn.link-ext { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
-    .qsw-ids { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+    .qsw-dd-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:7px; }
+    .qsw-dd-row select { flex:1; min-width:165px; padding:7px 9px; font-size:12px; }
+    .qsw-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(108px,1fr)); gap:6px; margin-top:7px; }
+    .qsw-tile { width:100%; margin:0; padding:7px 6px; border-radius:9px; border:1px solid #99f6e4; background:#ecfeff; color:#0f172a; font-size:11px; font-weight:700; text-align:center; cursor:pointer; line-height:1.25; }
+    .qsw-tile .sub { display:block; font-size:9.5px; font-weight:600; color:#0f766e; margin-top:2px; }
+    .qsw-tile.cur { background:#0f4c81; border-color:#0f4c81; color:#fff; }
+    .qsw-tile.cur .sub { color:#bae6fd; }
     .qsw-form { margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); }
+    .ep-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
+    .ep-stat { border:1px solid var(--border); border-radius:9px; padding:7px 6px; text-align:center; background:#f8fafc; cursor:pointer; }
+    .ep-stat .n { font-size:16px; font-weight:800; line-height:1.15; }
+    .ep-stat .l { font-size:10px; font-weight:700; color:var(--muted); margin-top:2px; }
+    .ep-stat.unused { background:#ecfdf5; border-color:#6ee7b7; color:#065f46; }
+    .ep-stat.unused .l { color:#047857; }
+    .ep-stat.used { background:#f1f5f9; border-color:#cbd5e1; color:#334155; }
+    .ep-stat.active { outline:2px solid var(--primary); outline-offset:-1px; }
+    .ep-dd-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+    .ep-dd-row select { flex:1; min-width:165px; padding:7px 9px; font-size:12px; font-family:monospace; }
+    .ep-filter-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center; }
+    .ep-filter-row select, .ep-filter-row input { flex:1; min-width:105px; padding:6px 8px; font-size:12px; margin:0; }
+    .ep-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:7px; margin-top:8px; }
+    .ep-tile { border:1px solid #99f6e4; background:#f0fdfa; border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:4px; }
+    .ep-tile.used { border:1px dashed #cbd5e1; background:#f8fafc; opacity:.9; }
+    .ep-tile .top { display:flex; justify-content:space-between; align-items:center; gap:4px; }
+    .ep-tile .code { font-family:monospace; font-size:11.5px; font-weight:800; color:var(--text); word-break:break-all; }
+    .ep-tile .meta { font-size:10.5px; color:var(--muted); font-weight:600; }
+    .ep-tile .acts { display:flex; gap:5px; flex-wrap:wrap; margin-top:2px; }
+    .ep-tile .acts button { flex:1; min-width:50px; padding:5px 6px; font-size:11px; margin:0; }
+    .ep-sel-bar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:6px; font-size:11.5px; }
   </style>
 </head>
 <body>
@@ -212,7 +239,12 @@
             <button type="button" class="qsw-btn" data-qplan="SMPL190" id="qPlanSMPL190">SMPL190</button>
             <a class="qsw-btn link-ext" href="./boards.html">Boards &amp; Plans ↗</a>
           </div>
-          <div id="qswMyIds" class="qsw-ids hidden"></div>
+          <div id="qswDdRow" class="qsw-dd-row hidden">
+            <select id="qswSelect" aria-label="Select Linked Member ID"></select>
+            <button type="button" class="inline ok" id="btnQswGo">Switch</button>
+            <button type="button" class="inline sec" id="btnToggleQswGrid">Grid (0)</button>
+          </div>
+          <div id="qswMyIds" class="qsw-grid hidden"></div>
           <div id="qswMsg" class="msg hidden" style="margin-top:6px;"></div>
           <div id="qswForm" class="qsw-form hidden">
             <div class="grid2">
@@ -352,10 +384,58 @@
             <h2 style="margin:0;">My E-PIN Wallet &amp; Bulk Transfer</h2>
             <div>
               <button type="button" class="inline sec" id="btnReloadMyEpins">Refresh</button>
-              <button type="button" class="inline" id="btnSelectAllUnused">Select All UNUSED</button>
             </div>
           </div>
-          <div class="grid2" style="margin-top:8px;background:#f8fafc;padding:9px;border-radius:10px;border:1px solid var(--border);">
+
+          <div class="ep-stats">
+            <div class="ep-stat" id="epStatAll" data-epstat="ALL" title="Show All E-PINs">
+              <div class="n" id="epCountTotal">0</div>
+              <div class="l">TOTAL PINs</div>
+            </div>
+            <div class="ep-stat unused active" id="epStatUnused" data-epstat="UNUSED" title="Show UNUSED E-PINs">
+              <div class="n" id="epCountUnused">0</div>
+              <div class="l">UNUSED</div>
+            </div>
+            <div class="ep-stat used" id="epStatUsed" data-epstat="USED" title="Show USED E-PINs">
+              <div class="n" id="epCountUsed">0</div>
+              <div class="l">USED</div>
+            </div>
+          </div>
+          <div id="epPlanBreakdown" style="font-size:11px;color:var(--muted);margin-top:5px;"></div>
+
+          <div class="ep-dd-row">
+            <select id="epinSelect"><option value="">-- UNUSED E-PIN Dropdown --</option></select>
+            <button type="button" class="inline ok" id="btnEpDdJoin">Join</button>
+            <button type="button" class="inline sec" id="btnEpDdCopy">Copy</button>
+            <button type="button" class="inline" id="btnToggleEpGrid">Grid (0)</button>
+          </div>
+
+          <div id="epGridWrap" class="hidden" style="margin-top:8px;border-top:1px dashed var(--border);padding-top:8px;">
+            <div class="ep-filter-row">
+              <select id="epFilterPlan">
+                <option value="ALL">All Plans</option>
+                <option value="CP10">CP10</option>
+                <option value="TR100">TR100</option>
+                <option value="SMPL190">SMPL190</option>
+              </select>
+              <select id="epFilterStatus">
+                <option value="UNUSED">UNUSED Only</option>
+                <option value="USED">USED Only</option>
+                <option value="ALL">All Status</option>
+              </select>
+              <input id="epFilterSearch" class="upper" placeholder="Search code..." />
+            </div>
+            <div class="ep-sel-bar">
+              <button type="button" class="inline" id="btnSelectAllUnused">Select All UNUSED</button>
+              <button type="button" class="inline sec" id="btnPick5Unused">+5</button>
+              <button type="button" class="inline sec" id="btnPick10Unused">+10</button>
+              <button type="button" class="inline sec" id="btnClearEpSel">Clear</button>
+              <span id="epSelCount" style="font-weight:700;color:var(--primary);margin-left:auto;">Selected: 0</span>
+            </div>
+            <div id="epinGrid" class="ep-grid"><div style="font-size:12px;color:var(--muted);">Loading...</div></div>
+          </div>
+
+          <div class="grid2" style="margin-top:10px;background:#f8fafc;padding:9px;border-radius:10px;border:1px solid var(--border);">
             <div><label style="margin-top:0;">Transfer To Member ID *</label><input id="trToId" class="upper" placeholder="e.g. CP1002" /></div>
             <div style="display:flex;align-items:flex-end;gap:6px;">
               <button type="button" class="sec" id="btnVerifyTrMember" style="margin:0;">Verify ID</button>
@@ -364,12 +444,6 @@
           </div>
           <div id="trVerifyTxt" style="font-size:12px;margin-top:6px;color:var(--primary);font-weight:600;"></div>
           <div id="trMsg" class="msg hidden"></div>
-          <div class="tbl-wrap" style="margin-top:8px;">
-            <table>
-              <thead><tr><th>Pick</th><th>E-PIN</th><th>Plan</th><th>PV</th><th>Status</th><th>Action</th></tr></thead>
-              <tbody id="myEpinsTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
-            </table>
-          </div>
         </div>
 
         <div id="memJoinCard" class="card" style="border:2px solid var(--accent);">
@@ -528,6 +602,8 @@
     let currentMember = null;
     let verifiedTargetMember = null;
     let myUnusedPins = [];
+    let myAllEpins = [];
+    let selectedEpinCodes = new Set();
     let editingRefId = "";
     let editingRefData = null;
     let currentShareText = "";
@@ -1119,54 +1195,201 @@
       openShareBox("E-PIN Request Receipt", lines.join("\n"));
     });
 
-    // My E-PIN Wallet & Bulk Transfer
+    // My E-PIN Wallet (Dropdown + Collapsible Grid + Used/Unused Counts)
+    function fillMemberJoinWithPin(code, planCode) {
+      if (!code) return;
+      const pl = planCode || "CP10";
+      document.getElementById("memJPlan").value = pl;
+      document.getElementById("memJEpin").value = code;
+      if (currentMember) document.getElementById("memJSponsor").value = currentMember["displayId"] || "";
+      setMsg("memJoinMsg", `E-PIN ${code} (${pl}) auto-fill ho gaya! Name & Mobile bhar kar Activate dabayein.`, "ok");
+      const jc = document.getElementById("memJoinCard");
+      if (jc) jc.scrollIntoView({ behavior: "smooth", block: "start" });
+      const nm = document.getElementById("memJName");
+      if (nm) setTimeout(() => nm.focus(), 250);
+    }
+    function updateEpSelUI() {
+      const sc = document.getElementById("epSelCount");
+      if (sc) sc.textContent = `Selected: ${selectedEpinCodes.size}`;
+    }
+    function syncEpStatHighlight(statusVal) {
+      document.querySelectorAll(".ep-stat").forEach(el => {
+        el.classList.toggle("active", el.getAttribute("data-epstat") === statusVal);
+      });
+    }
+    function renderMyEpinDropdown() {
+      const sel = document.getElementById("epinSelect");
+      if (!sel) return;
+      const unused = myAllEpins.filter(r => r.d["status"] === "UNUSED");
+      if (!unused.length) {
+        sel.innerHTML = '<option value="">No UNUSED E-PIN available</option>';
+        return;
+      }
+      const groups = { CP10: [], TR100: [], SMPL190: [] };
+      unused.forEach(r => {
+        const pl = r.d["planCode"] || "CP10";
+        if (!groups[pl]) groups[pl] = [];
+        groups[pl].push(r);
+      });
+      sel.innerHTML = Object.keys(groups).filter(k => groups[k].length).map(pl =>
+        `<optgroup label="${pl} (${groups[pl].length} UNUSED)">` +
+        groups[pl].map(r => `<option value="${r.code}" data-plan="${pl}">${r.code} • ${r.d["entryPv"] || 0} PV</option>`).join("") +
+        `</optgroup>`
+      ).join("");
+    }
+    function getFilteredEpins() {
+      const pf = (document.getElementById("epFilterPlan")?.value || "ALL");
+      const sf = (document.getElementById("epFilterStatus")?.value || "UNUSED");
+      const q = (document.getElementById("epFilterSearch")?.value || "").trim().toUpperCase();
+      return myAllEpins.filter(r => {
+        const pl = r.d["planCode"] || "CP10";
+        const isUnused = r.d["status"] === "UNUSED";
+        if (pf !== "ALL" && pl !== pf) return false;
+        if (sf === "UNUSED" && !isUnused) return false;
+        if (sf === "USED" && isUnused) return false;
+        if (q && !r.code.toUpperCase().includes(q)) return false;
+        return true;
+      });
+    }
+    function renderMyEpinGrid() {
+      const grid = document.getElementById("epinGrid");
+      const btnT = document.getElementById("btnToggleEpGrid");
+      const wrap = document.getElementById("epGridWrap");
+      if (!grid) return;
+      const rows = getFilteredEpins();
+      if (btnT) {
+        const open = wrap && !wrap.classList.contains("hidden");
+        btnT.textContent = open ? `Hide Grid (${rows.length})` : `Grid (${rows.length})`;
+      }
+      if (!myAllEpins.length) {
+        grid.innerHTML = '<div style="font-size:12px;color:var(--muted);grid-column:1/-1;">Abhi aapke wallet mein koi E-PIN nahi hai.</div>';
+        return;
+      }
+      if (!rows.length) {
+        grid.innerHTML = '<div style="font-size:12px;color:var(--muted);grid-column:1/-1;">Is filter mein koi E-PIN nahi mila.</div>';
+        return;
+      }
+      grid.innerHTML = rows.map(r => {
+        const isUnused = r.d["status"] === "UNUSED";
+        const pl = r.d["planCode"] || "CP10";
+        const pv = r.d["entryPv"] || 0;
+        const chk = selectedEpinCodes.has(r.code) ? " checked" : "";
+        const usedById = r.d["usedBy"] || r.d["usedByMemberId"] || "";
+        const usedBy = !isUnused && usedById ? ` • By ${usedById}` : "";
+        return `<div class="ep-tile${isUnused ? "" : " used"}">
+          <div class="top">
+            ${isUnused ? `<input type="checkbox" class="epchk" value="${r.code}" style="width:auto;margin:0;"${chk} />` : `<span style="font-size:10px;color:var(--muted);">✓</span>`}
+            <span class="badge ${isUnused ? "UNUSED" : "USED"}">${r.d["status"] || "USED"}</span>
+          </div>
+          <div class="code">${r.code}</div>
+          <div class="meta">${pl} • ${pv} PV${usedBy}</div>
+          <div class="acts">
+            ${isUnused ? `<button type="button" class="inline ok" data-usemypin="${r.code}" data-mypinplan="${pl}">Join</button>` : ""}
+            <button type="button" class="inline sec" data-cpypin="${r.code}">Copy</button>
+          </div>
+        </div>`;
+      }).join("");
+      grid.querySelectorAll(".epchk").forEach(cb => cb.addEventListener("change", () => {
+        if (cb.checked) selectedEpinCodes.add(cb.value);
+        else selectedEpinCodes.delete(cb.value);
+        updateEpSelUI();
+      }));
+      grid.querySelectorAll("[data-usemypin]").forEach(b => b.addEventListener("click", () => {
+        fillMemberJoinWithPin(b.getAttribute("data-usemypin"), b.getAttribute("data-mypinplan") || "CP10");
+      }));
+      grid.querySelectorAll("[data-cpypin]").forEach(b => b.addEventListener("click", async () => {
+        const c = b.getAttribute("data-cpypin");
+        try { await navigator.clipboard.writeText(c); b.textContent = "Copied!"; setTimeout(() => { b.textContent = "Copy"; }, 1200); }
+        catch (_) { prompt("Copy E-PIN:", c); }
+      }));
+      updateEpSelUI();
+    }
     async function loadMyEpins() {
       if (!currentMember) return;
-      const tb = document.getElementById("myEpinsTbody");
+      const grid = document.getElementById("epinGrid");
       try {
-        const snap = await getDocs(query(collection(fdb, "epins"), where("assignedMemberId", "==", currentMember["displayId"]), limit(100)));
+        const snap = await getDocs(query(collection(fdb, "epins"), where("assignedMemberId", "==", currentMember["displayId"]), limit(500)));
+        myAllEpins = [];
         myUnusedPins = [];
-        const rows = [];
+        let usedCount = 0;
+        const planStats = {};
         snap.forEach(s => {
           const d = s["data"]();
-          rows.push({ code: s["id"], d });
-          if (d["status"] === "UNUSED") myUnusedPins.push({ code: s["id"], planCode: d["planCode"] });
+          const pl = d["planCode"] || "CP10";
+          if (!planStats[pl]) planStats[pl] = { unused: 0, used: 0 };
+          myAllEpins.push({ code: s["id"], d });
+          if (d["status"] === "UNUSED") {
+            myUnusedPins.push({ code: s["id"], planCode: pl });
+            planStats[pl].unused++;
+          } else {
+            usedCount++;
+            planStats[pl].used++;
+          }
         });
+        // Keep UNUSED pins first, then sort alphabetically by code
+        myAllEpins.sort((a, b) => {
+          const au = a.d["status"] === "UNUSED" ? 0 : 1;
+          const bu = b.d["status"] === "UNUSED" ? 0 : 1;
+          if (au !== bu) return au - bu;
+          return a.code.localeCompare(b.code);
+        });
+        // Prune selected codes that are no longer UNUSED
+        const validUnusedSet = new Set(myUnusedPins.map(x => x.code));
+        selectedEpinCodes.forEach(c => { if (!validUnusedSet.has(c)) selectedEpinCodes.delete(c); });
         document.getElementById("kEpins").textContent = String(myUnusedPins.length);
-        if (!rows.length) { tb.innerHTML = '<tr><td colspan="6">Abhi aapke wallet mein koi E-PIN nahi hai.</td></tr>'; return; }
-        tb.innerHTML = rows.map(r => `
-          <tr>
-            <td>${r.d["status"] === "UNUSED" ? `<input type="checkbox" class="epchk" value="${r.code}" style="width:auto;" />` : "-"}</td>
-            <td style="font-family:monospace;font-weight:700;">${r.code}</td>
-            <td>${r.d["planCode"]}</td>
-            <td>${r.d["entryPv"] || 0}</td>
-            <td><span class="badge ${r.d["status"]}">${r.d["status"]}</span></td>
-            <td>
-              ${r.d["status"] === "UNUSED" ? `<button type="button" class="inline ok" data-usemypin="${r.code}" data-mypinplan="${r.d["planCode"] || "CP10"}">Join</button>` : ""}
-              <button type="button" class="inline sec" data-cpypin="${r.code}">Copy</button>
-            </td>
-          </tr>
-        `).join("");
-        tb.querySelectorAll("[data-usemypin]").forEach(b => b.addEventListener("click", () => {
-          const c = b.getAttribute("data-usemypin");
-          const pl = b.getAttribute("data-mypinplan") || "CP10";
-          document.getElementById("memJPlan").value = pl;
-          document.getElementById("memJEpin").value = c;
-          if (currentMember) document.getElementById("memJSponsor").value = currentMember["displayId"] || "";
-          setMsg("memJoinMsg", `E-PIN ${c} (${pl}) auto-fill ho gaya! Name & Mobile bhar kar Activate dabayein.`, "ok");
-          const jc = document.getElementById("memJoinCard");
-          if (jc) jc.scrollIntoView({ behavior: "smooth", block: "start" });
-          const nm = document.getElementById("memJName");
-          if (nm) setTimeout(() => nm.focus(), 250);
-        }));
-        tb.querySelectorAll("[data-cpypin]").forEach(b => b.addEventListener("click", async () => {
-          const c = b.getAttribute("data-cpypin");
-          try { await navigator.clipboard.writeText(c); b.textContent = "Copied!"; setTimeout(() => { b.textContent = "Copy"; }, 1200); }
-          catch (_) { prompt("Copy E-PIN:", c); }
-        }));
-      } catch (e) { tb.innerHTML = `<tr><td colspan="6">Error: ${e.message}</td></tr>`; }
+        document.getElementById("epCountTotal").textContent = String(myAllEpins.length);
+        document.getElementById("epCountUnused").textContent = String(myUnusedPins.length);
+        document.getElementById("epCountUsed").textContent = String(usedCount);
+        const bd = Object.keys(planStats).sort().map(pl =>
+          `<b>${pl}:</b> ${planStats[pl].unused} unused / ${planStats[pl].used} used`
+        ).join(" &nbsp;|&nbsp; ");
+        document.getElementById("epPlanBreakdown").innerHTML = bd || "Abhi aapke wallet mein koi E-PIN nahi hai.";
+        renderMyEpinDropdown();
+        renderMyEpinGrid();
+      } catch (e) {
+        if (grid) grid.innerHTML = `<div style="font-size:12px;color:#b91c1c;grid-column:1/-1;">Error: ${e.message}</div>`;
+      }
     }
     document.getElementById("btnReloadMyEpins").addEventListener("click", loadMyEpins);
+    document.getElementById("btnEpDdJoin").addEventListener("click", () => {
+      const sel = document.getElementById("epinSelect");
+      const code = sel ? sel.value : "";
+      if (!code) return setMsg("trMsg", "Pehle dropdown se koi UNUSED E-PIN chunein.", "err");
+      const opt = sel.options[sel.selectedIndex];
+      const pl = opt ? (opt.getAttribute("data-plan") || "CP10") : "CP10";
+      fillMemberJoinWithPin(code, pl);
+    });
+    document.getElementById("btnEpDdCopy").addEventListener("click", async () => {
+      const sel = document.getElementById("epinSelect");
+      const code = sel ? sel.value : "";
+      if (!code) return setMsg("trMsg", "Copy karne ke liye koi UNUSED E-PIN chunein.", "err");
+      const btn = document.getElementById("btnEpDdCopy");
+      try { await navigator.clipboard.writeText(code); btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = "Copy"; }, 1200); }
+      catch (_) { prompt("Copy E-PIN:", code); }
+    });
+    document.getElementById("btnToggleEpGrid").addEventListener("click", () => {
+      const wrap = document.getElementById("epGridWrap");
+      if (!wrap) return;
+      wrap.classList.toggle("hidden");
+      renderMyEpinGrid();
+    });
+    document.querySelectorAll(".ep-stat").forEach(el => el.addEventListener("click", () => {
+      const st = el.getAttribute("data-epstat") || "ALL";
+      const sf = document.getElementById("epFilterStatus");
+      if (sf) sf.value = st;
+      syncEpStatHighlight(st);
+      const wrap = document.getElementById("epGridWrap");
+      if (wrap) wrap.classList.remove("hidden");
+      renderMyEpinGrid();
+    }));
+    ["epFilterPlan", "epFilterStatus"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("change", () => {
+        if (id === "epFilterStatus") syncEpStatHighlight(el.value);
+        renderMyEpinGrid();
+      });
+    });
+    document.getElementById("epFilterSearch").addEventListener("input", renderMyEpinGrid);
     // Quick Member Joining from Logged-in Member E-PIN Wallet
     document.getElementById("btnMemJoin").addEventListener("click", async () => {
       if (!currentMember) return;
@@ -1211,7 +1434,20 @@
     });
 
     document.getElementById("btnSelectAllUnused").addEventListener("click", () => {
-      document.querySelectorAll(".epchk").forEach(c => { c.checked = true; });
+      const rows = getFilteredEpins().filter(r => r.d["status"] === "UNUSED");
+      rows.forEach(r => selectedEpinCodes.add(r.code));
+      renderMyEpinGrid();
+    });
+    function pickNextUnused(n) {
+      const rows = getFilteredEpins().filter(r => r.d["status"] === "UNUSED" && !selectedEpinCodes.has(r.code));
+      rows.slice(0, n).forEach(r => selectedEpinCodes.add(r.code));
+      renderMyEpinGrid();
+    }
+    document.getElementById("btnPick5Unused").addEventListener("click", () => pickNextUnused(5));
+    document.getElementById("btnPick10Unused").addEventListener("click", () => pickNextUnused(10));
+    document.getElementById("btnClearEpSel").addEventListener("click", () => {
+      selectedEpinCodes.clear();
+      renderMyEpinGrid();
     });
     document.getElementById("btnVerifyTrMember").addEventListener("click", async () => {
       const tid = document.getElementById("trToId").value.trim().toUpperCase();
@@ -1228,7 +1464,7 @@
     });
     document.getElementById("btnBulkTransfer").addEventListener("click", async () => {
       const tid = document.getElementById("trToId").value.trim().toUpperCase();
-      const picked = Array.from(document.querySelectorAll(".epchk:checked")).map(c => c.value);
+      const picked = Array.from(selectedEpinCodes);
       if (!tid || !picked.length) return setMsg("trMsg", "Target Member ID aur kam se kam 1 UNUSED E-PIN select karein.", "err");
       if (!verifiedTargetMember || verifiedTargetMember["id"] !== tid) {
         return setMsg("trMsg", "Pehle 'Verify ID' daba kar receiver verify karein.", "err");
@@ -1260,6 +1496,7 @@
           `E-PINs:\n${picked.join("\n")}`
         ];
         openShareBox(`E-PIN Transfer (${picked.length})`, lines.join("\n"), verifiedTargetMember["mobile"] || "");
+        selectedEpinCodes.clear();
         loadMyEpins();
       } catch (e) { setMsg("trMsg", e.message, "err"); }
     });
@@ -1506,23 +1743,65 @@
       }
     }
 
-    function renderLinkedIdChips() {
+    function renderLinkedIdChips(filterPlan = "") {
+      const ddRow = document.getElementById("qswDdRow");
+      const sel = document.getElementById("qswSelect");
+      const gridBtn = document.getElementById("btnToggleQswGrid");
       const box = document.getElementById("qswMyIds");
-      if (!box || !currentMember) return;
+      if (!box || !sel || !ddRow || !currentMember) return;
       const others = linkedMemberIds.filter(x => x["displayId"] !== currentMember["displayId"]);
       if (!others.length) {
+        ddRow.classList.add("hidden");
         box.innerHTML = "";
         box.classList.add("hidden");
         return;
       }
-      box.classList.remove("hidden");
-      box.innerHTML = `<span style="font-size:10px;color:var(--muted);align-self:center;">Mere Dusre ID:</span>` +
-        others.map(x => `<button type="button" class="qsw-btn linked" data-swid="${x["displayId"]}">${x["displayId"]} (${x["planCode"]})</button>`).join("");
+      ddRow.classList.remove("hidden");
+      if (gridBtn) {
+        const isOpen = !box.classList.contains("hidden");
+        gridBtn.textContent = isOpen ? `Hide Grid (${linkedMemberIds.length})` : `Grid (${linkedMemberIds.length})`;
+      }
+
+      const planOrder = ["CP10", "TR100", "SMPL190"];
+      const groups = planOrder.map(pl => {
+        const items = linkedMemberIds.filter(x => (x["planCode"] || "CP10") === pl);
+        if (!items.length) return "";
+        const opts = items.map(x => {
+          const isCur = x["displayId"] === currentMember["displayId"];
+          return `<option value="${x["displayId"]}"${isCur ? " selected" : ""}>${x["displayId"]} • ${pl}${isCur ? " (Active)" : ""} — B${x["currentBoard"] || 1}</option>`;
+        }).join("");
+        return `<optgroup label="${pl} (${items.length})">${opts}</optgroup>`;
+      }).join("");
+      sel.innerHTML = groups;
+
+      const gridList = filterPlan
+        ? linkedMemberIds.filter(x => (x["planCode"] || "CP10") === filterPlan)
+        : linkedMemberIds;
+      box.innerHTML = gridList.map(x => {
+        const isCur = x["displayId"] === currentMember["displayId"];
+        return `<button type="button" class="qsw-tile${isCur ? " cur" : ""}" data-swid="${x["displayId"]}">${x["displayId"]}<span class="sub">${x["planCode"]} • B${x["currentBoard"] || 1}${isCur ? " ✓" : ""}</span></button>`;
+      }).join("");
       box.querySelectorAll("[data-swid]").forEach(b => b.addEventListener("click", () => {
-        const target = others.find(o => o["displayId"] === b.getAttribute("data-swid"));
+        const target = linkedMemberIds.find(o => o["displayId"] === b.getAttribute("data-swid"));
         if (target) handleLinkedIdClick(target);
       }));
     }
+
+    document.getElementById("btnQswGo").addEventListener("click", () => {
+      const sel = document.getElementById("qswSelect");
+      if (!sel || !sel.value) return;
+      const target = linkedMemberIds.find(o => o["displayId"] === sel.value);
+      if (target) handleLinkedIdClick(target);
+    });
+    document.getElementById("btnToggleQswGrid").addEventListener("click", () => {
+      const box = document.getElementById("qswMyIds");
+      const btn = document.getElementById("btnToggleQswGrid");
+      if (!box) return;
+      const willOpen = box.classList.contains("hidden");
+      box.classList.toggle("hidden");
+      if (willOpen) renderLinkedIdChips("");
+      if (btn) btn.textContent = willOpen ? `Hide Grid (${linkedMemberIds.length})` : `Grid (${linkedMemberIds.length})`;
+    });
 
     async function loadLinkedIds() {
       if (!currentMember) return;
@@ -1532,7 +1811,7 @@
       const mob = String(currentMember["mobile"] || "").replace(/\D/g, "");
       if (mob.length !== 10) return;
       try {
-        const snap = await getDocs(query(collection(fdb, "members"), where("mobile", "==", mob), limit(30)));
+        const snap = await getDocs(query(collection(fdb, "members"), where("mobile", "==", mob), limit(100)));
         const list = [];
         snap.forEach(s => {
           const d = s["data"]();
@@ -1551,15 +1830,26 @@
     document.querySelectorAll("[data-qplan]").forEach(btn => btn.addEventListener("click", () => {
       if (!currentMember) return;
       const pl = btn.getAttribute("data-qplan");
+      const plItems = linkedMemberIds.filter(x => (x["planCode"] || "CP10") === pl);
       if (pl === currentMember["planCode"]) {
-        setMsg("qswMsg", `Aap pehle se ${currentMember["displayId"]} (${pl}) mein logged in hain.`, "ok");
+        if (plItems.length > 1) {
+          const box = document.getElementById("qswMyIds");
+          if (box) box.classList.remove("hidden");
+          renderLinkedIdChips(pl);
+          setMsg("qswMsg", `${pl} mein ${plItems.length} IDs hain — dropdown ya grid se select karein.`, "ok");
+        } else {
+          setMsg("qswMsg", `Aap pehle se ${currentMember["displayId"]} (${pl}) mein logged in hain.`, "ok");
+        }
         return;
       }
-      const matches = linkedMemberIds.filter(x => x["planCode"] === pl && x["displayId"] !== currentMember["displayId"]);
+      const matches = plItems.filter(x => x["displayId"] !== currentMember["displayId"]);
       if (matches.length === 1) {
         handleLinkedIdClick(matches[0]);
       } else if (matches.length > 1) {
-        setMsg("qswMsg", `${pl} mein ${matches.length} IDs mile — upar "Mere Dusre ID" chip par tap karein.`, "ok");
+        const box = document.getElementById("qswMyIds");
+        if (box) box.classList.remove("hidden");
+        renderLinkedIdChips(pl);
+        setMsg("qswMsg", `${pl} mein ${matches.length} IDs mile — dropdown ya grid se tap karein.`, "ok");
       } else {
         openInlineSwitchForm("", `Is mobile par ${pl} ID nahi mila. Agar alag ID hai to niche login karein, ya E-PIN tab se ${pl} join karein.`);
         const jp = document.getElementById("memJPlan");
