@@ -67,6 +67,11 @@
     .msess-lbl { font-size:9.5px; color:#cbd5e1; text-transform:uppercase; }
     .msess-val { font-size:13px; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; }
     .msess-val.hi { color:#5eead4; }
+    .pw-wrap { position:relative; }
+    .pw-wrap input { padding-right:40px; }
+    .pw-eye { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:32px; height:32px; margin:0; padding:0; border:none; border-radius:7px; background:transparent; color:var(--muted); display:flex; align-items:center; justify-content:center; cursor:pointer; }
+    .pw-eye:hover,.pw-eye:focus-visible { background:#f1f5f9; color:var(--primary); outline:none; }
+    .pw-eye svg { width:18px; height:18px; display:block; pointer-events:none; }
   </style>
 </head>
 <body>
@@ -123,7 +128,7 @@
         <h2>Member Login (Default Password: 1234)</h2>
         <div class="grid2">
           <div><label>Member ID *</label><input id="loginId" class="upper" placeholder="e.g. CP1001 / TR1001 / SMPL1001" /></div>
-          <div><label>Password *</label><input id="loginPass" type="password" placeholder="Default: 1234" /></div>
+          <div><label>Password *</label><div class="pw-wrap"><input id="loginPass" type="password" placeholder="Default: 1234" /><button type="button" class="pw-eye" data-pw-toggle="loginPass" aria-label="Show password" title="Show/Hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
         </div>
         <button type="button" id="btnLogin">Login to Member Panel</button>
         <div id="loginMsg" class="msg hidden"></div>
@@ -442,8 +447,8 @@
         <div class="card">
           <h2>Change Login Password</h2>
           <div class="grid2">
-            <div><label>Current Password *</label><input id="pwOld" type="password" placeholder="Default: 1234" /></div>
-            <div><label>New Password (min 4 chars) *</label><input id="pwNew" type="password" placeholder="New password" /></div>
+            <div><label>Current Password *</label><div class="pw-wrap"><input id="pwOld" type="password" placeholder="Default: 1234" /><button type="button" class="pw-eye" data-pw-toggle="pwOld" aria-label="Show password" title="Show/Hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+            <div><label>New Password (min 4 chars) *</label><div class="pw-wrap"><input id="pwNew" type="password" placeholder="New password" /><button type="button" class="pw-eye" data-pw-toggle="pwNew" aria-label="Show password" title="Show/Hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
           </div>
           <button type="button" class="warn" id="btnChangePass">Update Password</button>
           <div id="pwMsg" class="msg hidden"></div>
@@ -1418,6 +1423,20 @@
     }
     updateMemberSessionBar();
     setInterval(updateMemberSessionBar, 1000);
+
+    // PASSWORD EYE TOGGLE (LOGIN + CHANGE PASSWORD)
+    const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    document.querySelectorAll(".pw-eye").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const inp = document.getElementById(btn.getAttribute("data-pw-toggle"));
+        if (!inp) return;
+        const show = inp.type === "password";
+        inp.type = show ? "text" : "password";
+        btn.innerHTML = show ? EYE_OFF_SVG : EYE_OPEN_SVG;
+        btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      });
+    });
 
     loadAdminPayment();
     onAuthStateChanged(auth, (user) => {
