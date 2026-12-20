@@ -113,8 +113,11 @@
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-          <button class="inline sec" id="btnPreviewBin">Preview Matching (Dry Run)</button>
-          <button class="inline danger" id="btnRunBin">Run Binary Session Closing</button>
+          <button class="inline wa" id="btnRunAllBin" style="font-size:13px;padding:9px 14px;">&#9889; Single Closing (ALL 3 Plans Ek Saath)</button>
+          <button class="inline sec" id="btnPreviewAllBin">Preview ALL 3 Plans</button>
+          <button class="inline" id="btnPreviewBin">Preview Selected Plan</button>
+          <button class="inline danger" id="btnRunBin">Close Selected Plan</button>
+          <button class="inline warn" id="btnSyncTreePv" title="Purane IDs ka missing leftPv/rightPv tree se calculate karke add karein">Sync Missing PV (ALL 3 Plans)</button>
         </div>
         <div id="binMsg" class="msg">Pehle "Preview Matching" dabakar verify karein, phir "Run Binary Session Closing" dabayein.</div>
         <div class="tbl-wrap" style="margin-top:10px;">
@@ -264,22 +267,30 @@
     function getMemberBoardState(m, b) {
       const boards = m["boards"] || {};
       const key = String(b);
+      if (b === 1) {
+        const b1 = boards["1"] || null;
+        const bb1 = boards["b1"] || null;
+        const rootL = Number(m["leftPv"] || 0);
+        const rootR = Number(m["rightPv"] || 0);
+        const b1L = b1 ? Number(b1["leftPv"] || 0) : 0;
+        const b1R = b1 ? Number(b1["rightPv"] || 0) : 0;
+        const bb1L = bb1 ? Number(bb1["leftPv"] || 0) : 0;
+        const bb1R = bb1 ? Number(bb1["rightPv"] || 0) : 0;
+        return {
+          active: true,
+          leftPv: Math.max(rootL, b1L, bb1L),
+          rightPv: Math.max(rootR, b1R, bb1R),
+          cyclePairs: Number((b1 && b1["cyclePairs"]) != null ? b1["cyclePairs"] : (m["cyclePairs"] || 0)),
+          totalPairs: Number((b1 && b1["totalPairs"]) != null ? b1["totalPairs"] : (m["totalPairs"] || 0))
+        };
+      }
       if (boards[key]) {
         return {
-          active: b === 1 ? true : Boolean(boards[key]["active"]),
+          active: Boolean(boards[key]["active"]),
           leftPv: Number(boards[key]["leftPv"] || 0),
           rightPv: Number(boards[key]["rightPv"] || 0),
           cyclePairs: Number(boards[key]["cyclePairs"] || 0),
           totalPairs: Number(boards[key]["totalPairs"] || 0)
-        };
-      }
-      if (b === 1) {
-        return {
-          active: true,
-          leftPv: Number(m["leftPv"] || 0),
-          rightPv: Number(m["rightPv"] || 0),
-          cyclePairs: Number(m["cyclePairs"] || 0),
-          totalPairs: Number(m["totalPairs"] || 0)
         };
       }
       const curB = Number(m["currentBoard"] || 1);
@@ -348,6 +359,9 @@
           upd["leftPv"] = r["newL"];
           upd["rightPv"] = r["newR"];
           upd["cyclePairs"] = r["nextCycle"];
+          upd["totalPairs"] = r["nextTotalPairs"];
+          upd["boards.b1.leftPv"] = r["newL"];
+          upd["boards.b1.rightPv"] = r["newR"];
         }
         if (r["unlockNext"]) {
           const nxtKey = String(r["board"] + 1);
@@ -441,6 +455,157 @@
         binPreviewRows = [];
         document.getElementById("binTbody").innerHTML = '<tr><td colspan="8">Closing complete.</td></tr>';
       } catch (e) { setMsg("binMsg", e["message"], "err"); }
+    });
+
+    async function previewAllPlansBinary() {
+      const tdsPct = Number(document.getElementById("binTds").value || 0);
+      const tb = document.getElementById("binTbody");
+      tb.innerHTML = '<tr><td colspan="8">Scanning ALL 3 Plans (CP10, TR100, SMPL190)...</td></tr>';
+      try {
+        const allPlans = ["CP10", "TR100", "SMPL190"];
+        const combined = [];
+        const counts = {};
+        for (const p of allPlans) {
+          const rows = await computeBinaryRows(p, tdsPct);
+          counts[p] = rows.length;
+          rows.forEach(r => combined.push(r));
+        }
+        binPreviewRows = combined;
+        if (!combined.length) {
+          tb.innerHTML = '<tr><td colspan="8">CP10, TR100, SMPL190 mein abhi kisi active board par 1 full pair PV match nahi mila.</td></tr>';
+          setMsg("binMsg", "ALL 3 Plans scan complete: 0 matchable pairs. (Agar purane IDs ka PV 0 hai to 'Sync Missing PV' dabayein.)", "");
+          return;
+        }
+        tb.innerHTML = "";
+        combined.forEach(r => {
+          const badge = r["isCash"]
+            ? `<span class="badge" style="background:#dcfce7;color:#15803d;">CASH</span>`
+            : `<span class="badge" style="background:#fef3c7;color:#b45309;">UPG${r["unlockNext"] ? "→B" + (r["board"] + 1) : ""}</span>`;
+          const payCol = r["isCash"] ? `<b>₹${r["netPayable"].toFixed(2)}</b>` : `Upg ₹${r["upgradeAmt"].toFixed(2)}`;
+          const taxCol = r["isCash"] ? `₹${r["adminCharge"].toFixed(2)} / ₹${r["tds"].toFixed(2)}` : `-`;
+          tb.innerHTML += `<tr><td><b>${r["id"]}</b><br/><span style="font-size:10px;color:var(--muted);">${r["planCode"]} • ${r["name"]}</span></td><td><b>B#${r["board"]}</b><br/><span style="font-size:10px;">${r["pairPv"]} PV</span></td><td>${r["lpv"]} / ${r["rpv"]}</td><td>${r["nextCycle"]}/8</td><td>${badge}</td><td>₹${r["gross"].toFixed(2)}</td><td>${taxCol}</td><td>${payCol}</td></tr>`;
+        });
+        setMsg("binMsg", `ALL 3 Plans Preview: ${combined.length} pairs (CP10: ${counts.CP10}, TR100: ${counts.TR100}, SMPL190: ${counts.SMPL190}).`, "ok");
+      } catch (e) { setMsg("binMsg", e["message"], "err"); }
+    }
+    document.getElementById("btnPreviewAllBin").addEventListener("click", previewAllPlansBinary);
+
+    document.getElementById("btnRunAllBin").addEventListener("click", async () => {
+      const tdsPct = Number(document.getElementById("binTds").value || 0);
+      const btn = document.getElementById("btnRunAllBin");
+      btn.disabled = true;
+      setMsg("binMsg", "ALL 3 Plans (CP10 + TR100 + SMPL190) scan ho rahe hain...", "");
+      try {
+        const allPlans = ["CP10", "TR100", "SMPL190"];
+        const perPlan = {};
+        let totalPairs = 0;
+        for (const p of allPlans) {
+          const rows = await computeBinaryRows(p, tdsPct);
+          perPlan[p] = rows;
+          totalPairs += rows.length;
+        }
+        if (totalPairs === 0) {
+          setMsg("binMsg", "ALL 3 Plans mein koi matchable pair nahi mila. (Agar Left/Right Team hai aur PV 0 hai to pehle 'Sync Missing PV' dabayein.)", "");
+          return;
+        }
+        const ok = confirm(
+          `SINGLE CLOSING — ALL 3 PLANS EK SAATH:\n` +
+          `• CP10: ${perPlan.CP10.length} pair(s)\n` +
+          `• TR100: ${perPlan.TR100.length} pair(s)\n` +
+          `• SMPL190: ${perPlan.SMPL190.length} pair(s)\n\n` +
+          `Total ${totalPairs} board-pair close karein? (1 pair/board, weaker ZERO, 4 Cash / 4 Upgrade)`
+        );
+        if (!ok) return;
+
+        const stamp = String(Date["now"]()).slice(-5);
+        const summaryLines = [`*MAGICLIFES — SINGLE CLOSING (ALL 3 PLANS)*`];
+        let grandCash = 0, grandUpg = 0, grandPairs = 0;
+        for (const p of allPlans) {
+          const rows = perPlan[p];
+          if (!rows.length) { summaryLines.push(`${p}: 0 pairs`); continue; }
+          const cNo = `ALL-${p}-${stamp}`;
+          const res = await executeBinaryRows(p, rows, cNo, "BINARY_SINGLE_ALL_PLANS");
+          grandPairs += res.count;
+          grandCash += res.sumNet;
+          grandUpg += res.sumUpg;
+          summaryLines.push(`${p}: ${res.count} pair(s) | Cash Rs.${res.sumNet.toFixed(2)} | Upg Rs.${res.sumUpg.toFixed(2)}`);
+        }
+        summaryLines.push(`*TOTAL: ${grandPairs} pairs | Cash Net Rs.${grandCash.toFixed(2)} | Upg Rs.${grandUpg.toFixed(2)}*`);
+        setMsg("binMsg", `Single Closing Complete! ${grandPairs} pairs | Cash Net: ₹${grandCash.toFixed(2)} | Upgrade: ₹${grandUpg.toFixed(2)}.`, "ok");
+        openShareBox(`Single Closing — ALL-${stamp}`, summaryLines.join("\n"));
+        binPreviewRows = [];
+        document.getElementById("binTbody").innerHTML = '<tr><td colspan="8">ALL 3 Plans closing complete.</td></tr>';
+      } catch (e) { setMsg("binMsg", e["message"], "err"); }
+      finally { btn.disabled = false; }
+    });
+
+    // One-click Tree PV Sync (fixes old IDs joined before auto upline PV credit)
+    document.getElementById("btnSyncTreePv").addEventListener("click", async () => {
+      if (!confirm("CP10, TR100, SMPL190 — teeno plans ka missing Left/Right PV tree se calculate karke add karein? (Sirf jinka totalLeftPv/totalRightPv kam hai unhe credit hoga.)")) return;
+      const btn = document.getElementById("btnSyncTreePv");
+      btn.disabled = true;
+      setMsg("binMsg", "Teeno plans ka tree PV sync ho raha hai...", "");
+      try {
+        const defaultPv = { CP10: 10, TR100: 100, SMPL190: 190 };
+        let updatedCount = 0;
+        const details = [];
+        for (const planCode of ["CP10", "TR100", "SMPL190"]) {
+          const snap = await getDocs(query(collection(fdb, "members"), where("planCode", "==", planCode), limit(500)));
+          const map = {};
+          snap.forEach(s => { map[s["id"].toUpperCase()] = { id: s["id"], d: s["data"]() }; });
+          const calcL = {}, calcR = {};
+          Object.values(map).forEach(node => {
+            const pv = Number(node.d["entryPv"] || defaultPv[planCode] || 0);
+            if (pv <= 0) return;
+            let curP = String(node.d["parentId"] || "").trim().toUpperCase();
+            let curS = node.d["placement"] === "RIGHT" ? "RIGHT" : "LEFT";
+            const seen = new Set();
+            let steps = 0;
+            while (curP && curP !== "ROOT" && steps < 200) {
+              if (seen.has(curP) || !map[curP]) break;
+              seen.add(curP);
+              if (curS === "RIGHT") calcR[curP] = (calcR[curP] || 0) + pv;
+              else calcL[curP] = (calcL[curP] || 0) + pv;
+              const pd = map[curP].d;
+              curP = String(pd["parentId"] || "").trim().toUpperCase();
+              curS = pd["placement"] === "RIGHT" ? "RIGHT" : "LEFT";
+              steps++;
+            }
+          });
+          let planUpdated = 0;
+          for (const key of Object.keys(map)) {
+            const m = map[key].d;
+            const curTotL = Math.max(Number(m["totalLeftPv"] || 0), Number(m["leftPv"] || 0));
+            const curTotR = Math.max(Number(m["totalRightPv"] || 0), Number(m["rightPv"] || 0));
+            const addL = Math.max(0, Number(((calcL[key] || 0) - curTotL).toFixed(2)));
+            const addR = Math.max(0, Number(((calcR[key] || 0) - curTotR).toFixed(2)));
+            if (addL > 0 || addR > 0) {
+              const upd = {};
+              if (addL > 0) {
+                upd["leftPv"] = increment(addL);
+                upd["totalLeftPv"] = increment(addL);
+                upd["boards.1.leftPv"] = increment(addL);
+              }
+              if (addR > 0) {
+                upd["rightPv"] = increment(addR);
+                upd["totalRightPv"] = increment(addR);
+                upd["boards.1.rightPv"] = increment(addR);
+              }
+              await updateDoc(doc(fdb, "members", map[key].id), upd);
+              updatedCount++;
+              planUpdated++;
+              details.push(`${map[key].id}: +${addL}L / +${addR}R`);
+            }
+          }
+        }
+        if (!updatedCount) {
+          setMsg("binMsg", "ALL 3 Plans ka PV pehle se tree ke barabar synced hai.", "ok");
+        } else {
+          setMsg("binMsg", `${updatedCount} ID(s) ka missing PV add ho gaya! Ab "Single Closing (ALL 3 Plans)" dabayein. [${details.slice(0, 8).join(", ")}]`, "ok");
+          await previewAllPlansBinary();
+        }
+      } catch (e) { setMsg("binMsg", e["message"], "err"); }
+      finally { btn.disabled = false; }
     });
 
     // ===== 1B. TWO-MODE CONTROLLER: AUTO CLOSING (6 AM–9 PM IST, EVERY 10 MIN) vs ADMIN CLOSING (MANUAL) =====
