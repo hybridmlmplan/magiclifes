@@ -129,6 +129,36 @@
           </table>
         </div>
       </div>
+
+      <div id="admJoinCard" class="card" style="border:2px solid var(--accent);">
+        <h2>Quick Member Joining (Use E-PIN Here — 24×7 Admin)</h2>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">
+          Upar list se kisi bhi <b>UNUSED</b> E-PIN par <b>"Join"</b> dabayein — code &amp; plan auto-fill ho jayega. Default password <b>1234</b> set hoga. (Admin 24 hr joining kar sakta hai.)
+        </div>
+        <div class="grid2">
+          <div>
+            <label>Select Plan *</label>
+            <select id="admJPlan">
+              <option value="CP10">Channel Partner (10 PV)</option>
+              <option value="TR100">Self Development Training (100 PV)</option>
+              <option value="SMPL190">Global SMPL (190 PV)</option>
+            </select>
+          </div>
+          <div><label>E-PIN Code *</label><input id="admJEpin" class="upper" placeholder="Upar se 'Join' dabayein ya type karein" /></div>
+          <div><label>Sponsor ID *</label><input id="admJSponsor" class="upper" value="ROOT" placeholder="e.g. ROOT ya CP1001" /></div>
+          <div>
+            <label>Placement Side *</label>
+            <select id="admJSide">
+              <option value="LEFT">LEFT</option>
+              <option value="RIGHT">RIGHT</option>
+            </select>
+          </div>
+          <div><label>Member Full Name *</label><input id="admJName" placeholder="Full Name" /></div>
+          <div><label>Mobile Number (10-digit) *</label><input id="admJMobile" maxlength="10" inputmode="numeric" placeholder="9876543210" /></div>
+        </div>
+        <button id="btnAdmJoin" style="background:var(--ok);">Activate New ID (With E-PIN)</button>
+        <div id="admJoinMsg" class="msg">E-PIN select karein aur details bhar kar Activate dabayein.</div>
+      </div>
     </section>
 
     <!-- TAB 2: MEMBERS EDIT / DELETE -->
@@ -289,7 +319,7 @@
     import { app, auth, onAuthStateChanged, PORTAL_CONFIG, calculatePayoutWaterfall } from "./config.js";
     import {
       getFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
-      query, where, orderBy, limit, getDocs, increment, serverTimestamp
+      query, where, orderBy, limit, getDocs, increment, serverTimestamp, runTransaction
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const fdb = getFirestore(app);
@@ -476,12 +506,24 @@
             <td>${badge}</td>
             <td>${d["usedBy"] || d["note"] || "-"}</td>
             <td class="no-print">
+              ${d["status"] === "UNUSED" ? `<button class="inline" style="background:var(--ok);" data-useepin="${id}" data-epplan="${d["planCode"] || "CP10"}">Join</button>` : ""}
               <button class="inline wa" data-waepin="${id}" data-epplan="${d["planCode"] || ""}" data-eppv="${d["entryPv"] || 0}">WA</button>
               <button class="inline sec" data-copy="${id}">Copy</button>
               <button class="inline danger" data-delepin="${id}">Del</button>
             </td>`;
           tb.appendChild(tr);
         });
+        tb.querySelectorAll("[data-useepin]").forEach(b => b.addEventListener("click", () => {
+          const code = b.getAttribute("data-useepin");
+          const pl = b.getAttribute("data-epplan") || "CP10";
+          document.getElementById("admJPlan").value = pl;
+          document.getElementById("admJEpin").value = code;
+          setMsg("admJoinMsg", `E-PIN ${code} (${pl}) auto-fill ho gaya! Name & Mobile bhar kar Activate dabayein.`, "ok");
+          const jc = document.getElementById("admJoinCard");
+          if (jc) jc.scrollIntoView({ behavior: "smooth", block: "start" });
+          const nm = document.getElementById("admJName");
+          if (nm) setTimeout(() => nm.focus(), 250);
+        }));
         tb.querySelectorAll("[data-waepin]").forEach(b => b.addEventListener("click", () => {
           const code = b.getAttribute("data-waepin");
           const pl = b.getAttribute("data-epplan");
@@ -511,6 +553,92 @@
       }
     }
     document.getElementById("btnLoadEpins").addEventListener("click", loadEpins);
+
+    // QUICK MEMBER JOINING FROM ADMIN E-PIN PAGE (ATOMIC, NO 9 PM LOCK)
+    document.getElementById("btnAdmJoin").addEventListener("click", async () => {
+      const planCode = document.getElementById("admJPlan").value;
+      const epinCode = document.getElementById("admJEpin").value.trim().toUpperCase();
+      const sponsorId = document.getElementById("admJSponsor").value.trim().toUpperCase() || "ROOT";
+      const side = document.getElementById("admJSide").value;
+      const name = document.getElementById("admJName").value.trim();
+      const mobile = document.getElementById("admJMobile").value.replace(/\D/g, "");
+      if (!epinCode || !name || mobile.length !== 10 || !sponsorId) {
+        return setMsg("admJoinMsg", "E-PIN, Sponsor ID, Name aur 10-digit Mobile zaroori hai.", "err");
+      }
+      const pCfg = (PORTAL_CONFIG["plans"] || {})[planCode];
+      if (!pCfg) return setMsg("admJoinMsg", "Invalid plan code.", "err");
+
+      const btn = document.getElementById("btnAdmJoin");
+      btn.disabled = true;
+      setMsg("admJoinMsg", "ID activate ho rahi hai...", "");
+      try {
+        const epinRef = doc(fdb, "epins", epinCode);
+        const counterRef = doc(fdb, "counters", planCode);
+        const userRef = doc(fdb, "users", mobile);
+        const statsRef = doc(fdb, "stats", "global");
+
+        const displayId = await runTransaction(fdb, async (tx) => {
+          const eSnap = await tx.get(epinRef);
+          if (!eSnap.exists()) throw new Error("Invalid E-PIN code.");
+          const ep = eSnap["data"]();
+          if (ep["status"] !== "UNUSED") throw new Error("Ye E-PIN pehle hi USE ho chuka hai.");
+          if (ep["planCode"] !== planCode) throw new Error(`Ye E-PIN ${ep["planCode"]} plan ka hai, ${planCode} ka nahi.`);
+
+          const cSnap = await tx.get(counterRef);
+          const nextNum = cSnap.exists() ? Number(cSnap["data"]()["next"] || 1001) : 1001;
+          const prefixMap = { CP10: "CP", TR100: "TR", SMPL190: "SMPL" };
+          const idPrefix = pCfg["idPrefix"] || prefixMap[planCode] || "ML";
+          const newId = `${idPrefix}${nextNum}`;
+          const memberRef = doc(fdb, "members", newId);
+          const mSnap = await tx.get(memberRef);
+          if (mSnap.exists()) throw new Error(`ID collision detected (${newId}). Dobara try karein.`);
+
+          tx.set(counterRef, { next: nextNum + 1 }, { merge: true });
+          tx.update(epinRef, { status: "USED", usedBy: newId, usedAt: serverTimestamp() });
+          tx.set(memberRef, {
+            displayId: newId, planCode, name, mobile,
+            pan: "", upiId: "", bankHolder: "", bankName: "", bankAcc: "", ifsc: "",
+            nomineeName: "", nomineeRel: "", address: "",
+            password: "1234",
+            sponsorId, parentId: sponsorId,
+            placement: side === "RIGHT" ? "RIGHT" : "LEFT",
+            epinCode,
+            entryPv: ep["entryPv"] || pCfg["entryPv"],
+            currentBoard: 1,
+            walletBalance: 0,
+            trainingPointsPrincipal: 0,
+            trainingPointsUpdatedAtMs: Date["now"](),
+            leftPv: 0, rightPv: 0,
+            createdAt: serverTimestamp()
+          });
+          tx.set(userRef, { name, mobile, updatedAt: serverTimestamp() }, { merge: true });
+          tx.set(statsRef, { totalMembers: increment(1) }, { merge: true });
+          return newId;
+        });
+
+        document.getElementById("admJEpin").value = "";
+        document.getElementById("admJName").value = "";
+        document.getElementById("admJMobile").value = "";
+        setMsg("admJoinMsg", `ID Activate ho gayi: ${displayId} (Password: 1234).`, "ok");
+        const lines = [
+          "*MAGICLIFES — WELCOME NEW MEMBER*",
+          `Member ID: ${displayId}`,
+          `Password: 1234 (Login ke baad change karein)`,
+          `Plan: ${planCode}`,
+          `Name: ${name}`,
+          `Mobile: ${mobile}`,
+          `Sponsor: ${sponsorId} (${side})`,
+          `E-PIN Used: ${epinCode}`,
+          "Login: https://hybridmlmplan.github.io/magiclifes/member.html"
+        ];
+        openShareBox(`New ID Report — ${displayId}`, lines.join("\n"), mobile);
+        loadEpins();
+      } catch (e) {
+        setMsg("admJoinMsg", e["message"], "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     // MEMBERS MANAGEMENT
     async function loadMemberIntoEditor(id) {
