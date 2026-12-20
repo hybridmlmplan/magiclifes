@@ -61,6 +61,7 @@
     .msess-head { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:7px; font-size:11px; font-weight:800; letter-spacing:.03em; color:#e0f2fe; text-transform:uppercase; }
     .msess-pill { font-size:10px; font-weight:700; padding:2px 8px; border-radius:999px; background:rgba(34,197,94,.22); color:#bbf7d0; border:1px solid rgba(34,197,94,.4); }
     .msess-pill.closed { background:rgba(220,38,38,.28); color:#fecaca; border-color:rgba(248,113,113,.5); }
+    .msess-adm { font-size:10px; font-weight:700; padding:3px 8px; border-radius:999px; background:#f59e0b; color:#0f172a; text-decoration:none; border:1px solid #fcd34d; }
     .msess-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
     @media (min-width:600px) { .msess-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
     .msess-box { background:rgba(255,255,255,.1); border-radius:8px; padding:6px 8px; }
@@ -124,7 +125,10 @@
     <div id="memberSessionBar" class="msess-bar" aria-live="polite">
       <div class="msess-head">
         <span>Live Session Status (IST)</span>
-        <span id="msPill" class="msess-pill">JOINING OPEN</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <a id="msAdminCloseLink" href="./closing.html" class="msess-adm hidden">Session Closing (Admin) ↗</a>
+          <span id="msPill" class="msess-pill">JOINING OPEN</span>
+        </div>
       </div>
       <div class="msess-grid">
         <div class="msess-box"><div class="msess-lbl">Abhi ka Time</div><div id="msNow" class="msess-val">--:--:--</div></div>
@@ -238,6 +242,7 @@
             <button type="button" class="qsw-btn" data-qplan="TR100" id="qPlanTR100">TR100</button>
             <button type="button" class="qsw-btn" data-qplan="SMPL190" id="qPlanSMPL190">SMPL190</button>
             <a class="qsw-btn link-ext" href="./boards.html">Boards &amp; Plans ↗</a>
+            <a class="qsw-btn hidden" id="qswAdminCloseLink" href="./closing.html" style="background:#fef3c7;color:#92400e;border-color:#fcd34d;">Session Closing ↗</a>
           </div>
           <div id="qswDdRow" class="qsw-dd-row hidden">
             <select id="qswSelect" aria-label="Select Linked Member ID"></select>
@@ -803,19 +808,52 @@
           parentId: parentId || sponsorId || "ROOT",
           placement: side === "RIGHT" ? "RIGHT" : "LEFT",
           epinCode,
-          entryPv: ep["entryPv"] || pCfg["entryPv"],
+          entryPv: Number(ep["entryPv"] || pCfg["entryPv"] || 0),
           currentBoard: 1,
+          cashWallet: 0,
+          upgradeWallet: 0,
           walletBalance: 0,
-          trainingPointsPrincipal: 0,
+          trainingPointsPrincipal: planCode === "TR100" ? Number(ep["entryPv"] || pCfg["entryPv"] || 100) : 0,
           trainingPointsUpdatedAtMs: Date["now"](),
           leftPv: 0, rightPv: 0,
+          totalLeftPv: 0, totalRightPv: 0,
           createdAt: serverTimestamp()
         });
         tx.set(userRef, { name, mobile, updatedAt: serverTimestamp() }, { merge: true });
         tx.set(statsRef, { totalMembers: increment(1) }, { merge: true });
-        return newId;
+        return { newId, entryPvVal: Number(ep["entryPv"] || pCfg["entryPv"] || 0) };
       });
-      return displayId;
+
+      // Auto-credit upline leftPv / rightPv (plan-isolated binary tree, loop-safe)
+      try {
+        await creditUplinePv(planCode, parentId || sponsorId || "ROOT", side === "RIGHT" ? "RIGHT" : "LEFT", displayId.entryPvVal);
+      } catch (e) { console.error("Upline PV credit error:", e); }
+      return displayId.newId;
+    }
+
+    async function creditUplinePv(planCode, startParentId, startSide, pvAmt) {
+      const pv = Number(pvAmt || 0);
+      if (pv <= 0) return;
+      let curParent = String(startParentId || "").trim().toUpperCase();
+      let curSide = startSide === "RIGHT" ? "RIGHT" : "LEFT";
+      const visited = new Set();
+      let steps = 0;
+      while (curParent && curParent !== "ROOT" && steps < 200) {
+        if (visited.has(curParent)) break;
+        visited.add(curParent);
+        const pRef = doc(fdb, "members", curParent);
+        const pSnap = await getDoc(pRef);
+        if (!pSnap.exists()) break;
+        const pd = pSnap["data"]();
+        if (pd["planCode"] && pd["planCode"] !== planCode) break;
+        const upd = curSide === "RIGHT"
+          ? { rightPv: increment(pv), totalRightPv: increment(pv), "boards.b1.rightPv": increment(pv) }
+          : { leftPv: increment(pv), totalLeftPv: increment(pv), "boards.b1.leftPv": increment(pv) };
+        await updateDoc(pRef, upd);
+        curParent = String(pd["parentId"] || "").trim().toUpperCase();
+        curSide = pd["placement"] === "RIGHT" ? "RIGHT" : "LEFT";
+        steps++;
+      }
     }
 
     // Direct Join (E-PIN Compulsory)
@@ -922,7 +960,8 @@
       document.getElementById("mTitle").textContent = `${m["displayId"]} — ${m["name"]}`;
       document.getElementById("mSub").textContent = `Sponsor: ${m["sponsorId"] || "ROOT"} • Parent: ${m["parentId"] || "ROOT"} (${m["placement"] || "-"}) • Mobile: ${m["mobile"] || "-"}`;
       document.getElementById("kPlan").textContent = `${m["planCode"]} / B${m["currentBoard"] || 1}`;
-      document.getElementById("kWallet").textContent = `₹${Number(m["walletBalance"] || 0).toFixed(2)}`;
+      const liveWalletBal = Number(m["cashWallet"] != null ? m["cashWallet"] : (m["walletBalance"] || 0));
+      document.getElementById("kWallet").textContent = `₹${liveWalletBal.toFixed(2)}`;
       const pPts = Number(m["trainingPointsPrincipal"] || 0);
       const days = m["trainingPointsUpdatedAtMs"] ? (Date["now"]() - m["trainingPointsUpdatedAtMs"]) / 86400000 : 0;
       document.getElementById("kPtsP").textContent = pPts.toFixed(2);
@@ -982,7 +1021,7 @@
         `Name: ${m["name"]}`,
         `Plan: ${m["planCode"]} (Board #${m["currentBoard"] || 1})`,
         `Sponsor: ${m["sponsorId"] || "ROOT"} (${m["placement"] || "-"})`,
-        `Wallet: ₹${Number(m["walletBalance"] || 0).toFixed(2)}`,
+        `Wallet: ₹${Number(m["cashWallet"] != null ? m["cashWallet"] : (m["walletBalance"] || 0)).toFixed(2)}`,
         `Mobile: ${m["mobile"] || "-"}`
       ];
       openShareBox(`Member Card — ${m["displayId"]}`, lines.join("\n"), m["mobile"]);
@@ -1896,7 +1935,13 @@
     });
 
     loadAdminPayment();
+    const ADMIN_EMAIL = "osfdoi@gmail.com";
     onAuthStateChanged(auth, (user) => {
+      const isAdmin = !!(user && user["email"] && String(user["email"]).toLowerCase() === ADMIN_EMAIL);
+      const a1 = document.getElementById("msAdminCloseLink");
+      const a2 = document.getElementById("qswAdminCloseLink");
+      if (a1) a1.classList.toggle("hidden", !isAdmin);
+      if (a2) a2.classList.toggle("hidden", !isAdmin);
       if (user) loadAdminPayment();
     });
   </script>
