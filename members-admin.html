@@ -44,6 +44,26 @@
     .b-pend { background:#fef3c7; color:#b45309; }
     .hidden { display:none; }
     @media print { header, .no-print, .tabs { display:none !important; } body { background:#fff; } }
+    .ep-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; }
+    .ep-stat { border:1px solid var(--border); border-radius:9px; padding:7px 6px; text-align:center; background:#f8fafc; cursor:pointer; }
+    .ep-stat .n { font-size:16px; font-weight:800; line-height:1.15; }
+    .ep-stat .l { font-size:10px; font-weight:700; color:var(--muted); margin-top:2px; }
+    .ep-stat.unused { background:#ecfdf5; border-color:#6ee7b7; color:#065f46; }
+    .ep-stat.unused .l { color:#047857; }
+    .ep-stat.used { background:#f1f5f9; border-color:#cbd5e1; color:#334155; }
+    .ep-stat.active { outline:2px solid var(--primary); outline-offset:-1px; }
+    .ep-dd-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+    .ep-dd-row select { flex:1; min-width:165px; padding:7px 9px; font-size:12px; font-family:monospace; }
+    .ep-filter-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center; }
+    .ep-filter-row select, .ep-filter-row input { flex:1; min-width:105px; padding:6px 8px; font-size:12px; margin:0; }
+    .ep-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:7px; margin-top:8px; }
+    .ep-tile { border:1px solid #99f6e4; background:#f0fdfa; border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:4px; }
+    .ep-tile.used { border:1px dashed #cbd5e1; background:#f8fafc; opacity:.92; }
+    .ep-tile .top { display:flex; justify-content:space-between; align-items:center; gap:4px; }
+    .ep-tile .code { font-family:monospace; font-size:11.5px; font-weight:800; color:var(--text); word-break:break-all; }
+    .ep-tile .meta { font-size:10.5px; color:var(--muted); font-weight:600; word-break:break-word; }
+    .ep-tile .acts { display:flex; gap:4px; flex-wrap:wrap; margin-top:2px; }
+    .ep-tile .acts button { flex:1; min-width:40px; padding:5px 5px; font-size:10.5px; margin:0; }
   </style>
 </head>
 <body>
@@ -118,15 +138,51 @@
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <h2 style="margin:0;">E-PINs List (Latest 25)</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <h2 style="margin:0;">E-PINs Wallet (Dropdown &amp; Grid — Up to 500)</h2>
           <button class="inline sec no-print" id="btnLoadEpins">Refresh</button>
         </div>
-        <div class="tbl-wrap">
-          <table>
-            <thead><tr><th>E-PIN Code</th><th>Plan</th><th>PV</th><th>Status</th><th>Used By / Note</th><th class="no-print">Actions</th></tr></thead>
-            <tbody id="epTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
-          </table>
+
+        <div class="ep-stats">
+          <div class="ep-stat" id="admEpStatAll" data-admepstat="ALL" title="Show All E-PINs">
+            <div class="n" id="admEpCountTotal">0</div>
+            <div class="l">TOTAL PINs</div>
+          </div>
+          <div class="ep-stat unused active" id="admEpStatUnused" data-admepstat="UNUSED" title="Show UNUSED E-PINs">
+            <div class="n" id="admEpCountUnused">0</div>
+            <div class="l">UNUSED</div>
+          </div>
+          <div class="ep-stat used" id="admEpStatUsed" data-admepstat="USED" title="Show USED E-PINs">
+            <div class="n" id="admEpCountUsed">0</div>
+            <div class="l">USED</div>
+          </div>
+        </div>
+        <div id="admEpPlanBreakdown" style="font-size:11px;color:var(--muted);margin-top:5px;"></div>
+
+        <div class="ep-dd-row no-print">
+          <select id="admEpinSelect"><option value="">-- UNUSED E-PIN Dropdown --</option></select>
+          <button type="button" class="inline" style="background:var(--ok);" id="btnAdmEpDdJoin">Join</button>
+          <button type="button" class="inline wa" id="btnAdmEpDdWa">WA</button>
+          <button type="button" class="inline sec" id="btnAdmEpDdCopy">Copy</button>
+          <button type="button" class="inline" id="btnToggleAdmEpGrid">Grid (0)</button>
+        </div>
+
+        <div id="admEpGridWrap" class="hidden" style="margin-top:8px;border-top:1px dashed var(--border);padding-top:8px;">
+          <div class="ep-filter-row no-print">
+            <select id="admEpFilterPlan">
+              <option value="ALL">All Plans</option>
+              <option value="CP10">CP10</option>
+              <option value="TR100">TR100</option>
+              <option value="SMPL190">SMPL190</option>
+            </select>
+            <select id="admEpFilterStatus">
+              <option value="UNUSED">UNUSED Only</option>
+              <option value="USED">USED Only</option>
+              <option value="ALL">All Status</option>
+            </select>
+            <input id="admEpFilterSearch" class="upper" placeholder="Search code / ID / note..." />
+          </div>
+          <div id="admEpinGrid" class="ep-grid"><div style="font-size:12px;color:var(--muted);">Loading...</div></div>
         </div>
       </div>
 
@@ -488,71 +544,212 @@
       }
     });
 
+    let allAdminEpins = [];
+
+    function fillAdminJoinWithPin(code, pl) {
+      if (!code) return;
+      const planCode = pl || "CP10";
+      document.getElementById("admJPlan").value = planCode;
+      document.getElementById("admJEpin").value = code;
+      setMsg("admJoinMsg", `E-PIN ${code} (${planCode}) auto-fill ho gaya! Name & Mobile bhar kar Activate dabayein.`, "ok");
+      const jc = document.getElementById("admJoinCard");
+      if (jc) jc.scrollIntoView({ behavior: "smooth", block: "start" });
+      const nm = document.getElementById("admJName");
+      if (nm) setTimeout(() => nm.focus(), 250);
+    }
+    function shareAdminEpinWA(code, pl, pv) {
+      if (!code) return;
+      const lines = [
+        "*MAGICLIFES — E-PIN KEY*",
+        `E-PIN: *${code}*`,
+        `Plan: ${pl || "-"} (${pv || 0} PV)`,
+        "Join Link: https://hybridmlmplan.github.io/magiclifes/member.html"
+      ];
+      openShareBox(`Share E-PIN — ${code}`, lines.join("\n"));
+    }
+    function syncAdmEpStatHighlight(statusVal) {
+      document.querySelectorAll(".ep-stat[data-admepstat]").forEach(el => {
+        el.classList.toggle("active", el.getAttribute("data-admepstat") === statusVal);
+      });
+    }
+    function renderAdmEpinDropdown() {
+      const sel = document.getElementById("admEpinSelect");
+      if (!sel) return;
+      const unused = allAdminEpins.filter(r => r.d["status"] === "UNUSED");
+      if (!unused.length) {
+        sel.innerHTML = '<option value="">No UNUSED E-PIN available</option>';
+        return;
+      }
+      const groups = { CP10: [], TR100: [], SMPL190: [] };
+      unused.forEach(r => {
+        const pl = r.d["planCode"] || "CP10";
+        if (!groups[pl]) groups[pl] = [];
+        groups[pl].push(r);
+      });
+      sel.innerHTML = Object.keys(groups).filter(k => groups[k].length).map(pl =>
+        `<optgroup label="${pl} (${groups[pl].length} UNUSED)">` +
+        groups[pl].map(r => {
+          const note = r.d["assignedMemberId"] || r.d["note"] || "";
+          return `<option value="${r.id}" data-plan="${pl}" data-pv="${r.d["entryPv"] || 0}">${r.id} • ${r.d["entryPv"] || 0} PV${note ? ` (${note})` : ""}</option>`;
+        }).join("") +
+        `</optgroup>`
+      ).join("");
+    }
+    function getFilteredAdmEpins() {
+      const pf = (document.getElementById("admEpFilterPlan")?.value || "ALL");
+      const sf = (document.getElementById("admEpFilterStatus")?.value || "UNUSED");
+      const q = (document.getElementById("admEpFilterSearch")?.value || "").trim().toUpperCase();
+      return allAdminEpins.filter(r => {
+        const pl = r.d["planCode"] || "CP10";
+        const isUnused = r.d["status"] === "UNUSED";
+        if (pf !== "ALL" && pl !== pf) return false;
+        if (sf === "UNUSED" && !isUnused) return false;
+        if (sf === "USED" && isUnused) return false;
+        if (q) {
+          const hay = `${r.id} ${r.d["usedBy"] || ""} ${r.d["assignedMemberId"] || ""} ${r.d["note"] || ""}`.toUpperCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+    function renderAdmEpinGrid() {
+      const grid = document.getElementById("admEpinGrid");
+      const btnT = document.getElementById("btnToggleAdmEpGrid");
+      const wrap = document.getElementById("admEpGridWrap");
+      if (!grid) return;
+      const rows = getFilteredAdmEpins();
+      if (btnT) {
+        const open = wrap && !wrap.classList.contains("hidden");
+        btnT.textContent = open ? `Hide Grid (${rows.length})` : `Grid (${rows.length})`;
+      }
+      if (!allAdminEpins.length) {
+        grid.innerHTML = '<div style="font-size:12px;color:var(--muted);grid-column:1/-1;">Koi E-PIN nahi hai. Upar se generate karein.</div>';
+        return;
+      }
+      if (!rows.length) {
+        grid.innerHTML = '<div style="font-size:12px;color:var(--muted);grid-column:1/-1;">Is filter mein koi E-PIN nahi mila.</div>';
+        return;
+      }
+      grid.innerHTML = rows.map(r => {
+        const d = r.d;
+        const isUnused = d["status"] === "UNUSED";
+        const pl = d["planCode"] || "CP10";
+        const pv = d["entryPv"] || 0;
+        const badge = isUnused ? '<span class="badge b-ok">UNUSED</span>' : '<span class="badge b-used">USED</span>';
+        const info = d["usedBy"] ? `Used By: ${d["usedBy"]}` : (d["assignedMemberId"] ? `To: ${d["assignedMemberId"]}` : (d["note"] || "-"));
+        return `<div class="ep-tile${isUnused ? "" : " used"}">
+          <div class="top">
+            <span style="font-size:10px;font-weight:700;color:var(--primary);">${pl}</span>
+            ${badge}
+          </div>
+          <div class="code">${r.id}</div>
+          <div class="meta">${pv} PV • ${info}</div>
+          <div class="acts no-print">
+            ${isUnused ? `<button type="button" class="inline" style="background:var(--ok);" data-useepin="${r.id}" data-epplan="${pl}">Join</button>` : ""}
+            <button type="button" class="inline wa" data-waepin="${r.id}" data-epplan="${pl}" data-eppv="${pv}">WA</button>
+            <button type="button" class="inline sec" data-copy="${r.id}">Copy</button>
+            <button type="button" class="inline danger" data-delepin="${r.id}">Del</button>
+          </div>
+        </div>`;
+      }).join("");
+      grid.querySelectorAll("[data-useepin]").forEach(b => b.addEventListener("click", () => {
+        fillAdminJoinWithPin(b.getAttribute("data-useepin"), b.getAttribute("data-epplan") || "CP10");
+      }));
+      grid.querySelectorAll("[data-waepin]").forEach(b => b.addEventListener("click", () => {
+        shareAdminEpinWA(b.getAttribute("data-waepin"), b.getAttribute("data-epplan"), b.getAttribute("data-eppv"));
+      }));
+      grid.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
+        const code = b.getAttribute("data-copy");
+        try { await navigator.clipboard.writeText(code); setMsg("epMsg", `Copied: ${code}`, "ok"); }
+        catch (_) { setMsg("epMsg", `Code: ${code}`, "ok"); }
+      }));
+      grid.querySelectorAll("[data-delepin]").forEach(b => b.addEventListener("click", async () => {
+        const code = b.getAttribute("data-delepin");
+        if (!confirm(`Delete E-PIN ${code}?`)) return;
+        await deleteDoc(doc(fdb, "epins", code));
+        setMsg("epMsg", `Deleted: ${code}`, "ok");
+        loadEpins();
+      }));
+    }
     async function loadEpins() {
-      const tb = document.getElementById("epTbody");
+      const grid = document.getElementById("admEpinGrid");
       try {
-        const snap = await getDocs(query(collection(fdb, "epins"), orderBy("createdAt", "desc"), limit(PAGE)));
-        if (snap.empty) { tb.innerHTML = '<tr><td colspan="6">Koi E-PIN nahi hai. Upar se generate karein.</td></tr>'; return; }
-        tb.innerHTML = "";
+        const snap = await getDocs(query(collection(fdb, "epins"), orderBy("createdAt", "desc"), limit(500)));
+        allAdminEpins = [];
+        let unusedCount = 0;
+        let usedCount = 0;
+        const planStats = {};
         snap.forEach(s => {
           const d = s["data"]();
-          const id = s["id"];
-          const badge = d["status"] === "UNUSED" ? `<span class="badge b-ok">UNUSED</span>` : `<span class="badge b-used">USED</span>`;
-          const tr = document.createElement("tr");
-          tr.innerHTML = `
-            <td style="font-family:monospace;font-weight:700;">${id}</td>
-            <td>${d["planCode"] || "-"}</td>
-            <td>${d["entryPv"] || 0}</td>
-            <td>${badge}</td>
-            <td>${d["usedBy"] || d["note"] || "-"}</td>
-            <td class="no-print">
-              ${d["status"] === "UNUSED" ? `<button class="inline" style="background:var(--ok);" data-useepin="${id}" data-epplan="${d["planCode"] || "CP10"}">Join</button>` : ""}
-              <button class="inline wa" data-waepin="${id}" data-epplan="${d["planCode"] || ""}" data-eppv="${d["entryPv"] || 0}">WA</button>
-              <button class="inline sec" data-copy="${id}">Copy</button>
-              <button class="inline danger" data-delepin="${id}">Del</button>
-            </td>`;
-          tb.appendChild(tr);
+          const pl = d["planCode"] || "CP10";
+          if (!planStats[pl]) planStats[pl] = { unused: 0, used: 0 };
+          allAdminEpins.push({ id: s["id"], d });
+          if (d["status"] === "UNUSED") {
+            unusedCount++;
+            planStats[pl].unused++;
+          } else {
+            usedCount++;
+            planStats[pl].used++;
+          }
         });
-        tb.querySelectorAll("[data-useepin]").forEach(b => b.addEventListener("click", () => {
-          const code = b.getAttribute("data-useepin");
-          const pl = b.getAttribute("data-epplan") || "CP10";
-          document.getElementById("admJPlan").value = pl;
-          document.getElementById("admJEpin").value = code;
-          setMsg("admJoinMsg", `E-PIN ${code} (${pl}) auto-fill ho gaya! Name & Mobile bhar kar Activate dabayein.`, "ok");
-          const jc = document.getElementById("admJoinCard");
-          if (jc) jc.scrollIntoView({ behavior: "smooth", block: "start" });
-          const nm = document.getElementById("admJName");
-          if (nm) setTimeout(() => nm.focus(), 250);
-        }));
-        tb.querySelectorAll("[data-waepin]").forEach(b => b.addEventListener("click", () => {
-          const code = b.getAttribute("data-waepin");
-          const pl = b.getAttribute("data-epplan");
-          const pv = b.getAttribute("data-eppv");
-          const lines = [
-            "*MAGICLIFES — E-PIN KEY*",
-            `E-PIN: *${code}*`,
-            `Plan: ${pl} (${pv} PV)`,
-            "Join Link: https://hybridmlmplan.github.io/magiclifes/member.html"
-          ];
-          openShareBox(`Share E-PIN — ${code}`, lines.join("\n"));
-        }));
-        tb.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
-          const code = b.getAttribute("data-copy");
-          try { await navigator.clipboard.writeText(code); setMsg("epMsg", `Copied: ${code}`, "ok"); }
-          catch (_) { setMsg("epMsg", `Code: ${code}`, "ok"); }
-        }));
-        tb.querySelectorAll("[data-delepin]").forEach(b => b.addEventListener("click", async () => {
-          const code = b.getAttribute("data-delepin");
-          if (!confirm(`Delete E-PIN ${code}?`)) return;
-          await deleteDoc(doc(fdb, "epins", code));
-          setMsg("epMsg", `Deleted: ${code}`, "ok");
-          loadEpins();
-        }));
+        document.getElementById("admEpCountTotal").textContent = String(allAdminEpins.length);
+        document.getElementById("admEpCountUnused").textContent = String(unusedCount);
+        document.getElementById("admEpCountUsed").textContent = String(usedCount);
+        const bd = Object.keys(planStats).sort().map(pl =>
+          `<b>${pl}:</b> ${planStats[pl].unused} unused / ${planStats[pl].used} used`
+        ).join(" &nbsp;|&nbsp; ");
+        document.getElementById("admEpPlanBreakdown").innerHTML = bd || "Koi E-PIN nahi hai. Upar se generate karein.";
+        renderAdmEpinDropdown();
+        renderAdmEpinGrid();
       } catch (e) {
-        tb.innerHTML = `<tr><td colspan="6">${e["message"]}</td></tr>`;
+        if (grid) grid.innerHTML = `<div style="font-size:12px;color:#b91c1c;grid-column:1/-1;">${e["message"]}</div>`;
       }
     }
     document.getElementById("btnLoadEpins").addEventListener("click", loadEpins);
+    document.getElementById("btnAdmEpDdJoin").addEventListener("click", () => {
+      const sel = document.getElementById("admEpinSelect");
+      const code = sel ? sel.value : "";
+      if (!code) return setMsg("epMsg", "Pehle dropdown se koi UNUSED E-PIN chunein.", "err");
+      const opt = sel.options[sel.selectedIndex];
+      fillAdminJoinWithPin(code, opt ? (opt.getAttribute("data-plan") || "CP10") : "CP10");
+    });
+    document.getElementById("btnAdmEpDdWa").addEventListener("click", () => {
+      const sel = document.getElementById("admEpinSelect");
+      const code = sel ? sel.value : "";
+      if (!code) return setMsg("epMsg", "Share karne ke liye koi UNUSED E-PIN chunein.", "err");
+      const opt = sel.options[sel.selectedIndex];
+      shareAdminEpinWA(code, opt ? (opt.getAttribute("data-plan") || "CP10") : "CP10", opt ? (opt.getAttribute("data-pv") || 0) : 0);
+    });
+    document.getElementById("btnAdmEpDdCopy").addEventListener("click", async () => {
+      const sel = document.getElementById("admEpinSelect");
+      const code = sel ? sel.value : "";
+      if (!code) return setMsg("epMsg", "Copy karne ke liye koi UNUSED E-PIN chunein.", "err");
+      try { await navigator.clipboard.writeText(code); setMsg("epMsg", `Copied: ${code}`, "ok"); }
+      catch (_) { setMsg("epMsg", `Code: ${code}`, "ok"); }
+    });
+    document.getElementById("btnToggleAdmEpGrid").addEventListener("click", () => {
+      const wrap = document.getElementById("admEpGridWrap");
+      if (!wrap) return;
+      wrap.classList.toggle("hidden");
+      renderAdmEpinGrid();
+    });
+    document.querySelectorAll(".ep-stat[data-admepstat]").forEach(el => el.addEventListener("click", () => {
+      const st = el.getAttribute("data-admepstat") || "ALL";
+      const sf = document.getElementById("admEpFilterStatus");
+      if (sf) sf.value = st;
+      syncAdmEpStatHighlight(st);
+      const wrap = document.getElementById("admEpGridWrap");
+      if (wrap) wrap.classList.remove("hidden");
+      renderAdmEpinGrid();
+    }));
+    ["admEpFilterPlan", "admEpFilterStatus"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("change", () => {
+        if (id === "admEpFilterStatus") syncAdmEpStatHighlight(el.value);
+        renderAdmEpinGrid();
+      });
+    });
+    document.getElementById("admEpFilterSearch").addEventListener("input", renderAdmEpinGrid);
 
     // QUICK MEMBER JOINING FROM ADMIN E-PIN PAGE (ATOMIC, NO 9 PM LOCK)
     document.getElementById("btnAdmJoin").addEventListener("click", async () => {
