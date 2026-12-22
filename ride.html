@@ -59,7 +59,7 @@
   <header>
     <div>
       <h1>Magiclifes — Ride &amp; Transport Panel</h1>
-      <div style="font-size:11px;opacity:.9;">Auto Map KM • GPS Nearest Pilots • WhatsApp Link • ID Last-4 OTP • Dual End Button • SAC 9964</div>
+      <div style="font-size:11px;opacity:.9;">Auto-Suggest Map KM • GPS Nearest Pilots • WhatsApp Link • ID Last-4 OTP • Dual End Button • SAC 9964</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
@@ -139,12 +139,20 @@
             <label>Distance (km) *</label>
             <input id="rKm" type="number" min="0.5" step="0.5" value="5" />
           </div>
-          <div><label>Pickup Location *</label><input id="rPickup" placeholder="e.g. Sector 16 Rourkela" /></div>
-          <div><label>Drop Location *</label><input id="rDrop" placeholder="e.g. Rourkela Railway Station" /></div>
+          <div>
+            <label>Pickup Location *</label>
+            <input id="rPickup" list="pickupSuggestions" placeholder="Type 3 letters e.g. Sector 16" autocomplete="off" />
+            <datalist id="pickupSuggestions"></datalist>
+          </div>
+          <div>
+            <label>Drop Location *</label>
+            <input id="rDrop" list="dropSuggestions" placeholder="Type 3 letters e.g. Railway Station" autocomplete="off" />
+            <datalist id="dropSuggestions"></datalist>
+          </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
           <button type="button" class="inline ok" id="btnAutoCalcKm" style="margin:0;padding:8px 12px;font-size:12px;">Auto KM Calculate (Map)</button>
-          <span id="autoKmMsg" style="font-size:11px;color:var(--muted);">Pickup &amp; Drop bhar ke click karein — KM auto fill hoga (minimum fix fare safe rahega).</span>
+          <span id="autoKmMsg" style="font-size:11px;color:var(--muted);">Type karke suggestion list se location chunein, fir button dabayein (minimum fix fare safe rahega).</span>
         </div>
         <div id="rPreview" class="preview">Distance dalein — live fare breakdown dikhega.</div>
         <button class="sec" id="btnBookRide">Confirm Ride Booking (Get WhatsApp Link)</button>
@@ -312,16 +320,46 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    // FREE OPENSTREETMAP GEOCODING + OSRM ROAD DISTANCE
+    // AUTO-SUGGEST LOCATION DROPDOWN + EXACT PIN COORDINATES
+    const selectedCoords = { pickup: null, drop: null };
+
+    function setupLocationAutoSuggest(inputId, listId, key) {
+      const inp = document.getElementById(inputId);
+      const dl = document.getElementById(listId);
+      let timer = null;
+      let lastResults = [];
+
+      inp.addEventListener("input", () => {
+        const q = inp.value.trim();
+        const matched = lastResults.find(x => x.display_name === q);
+        if (matched) {
+          selectedCoords[key] = { lat: Number(matched.lat), lng: Number(matched.lon) };
+          return;
+        }
+        selectedCoords[key] = null;
+        if (q.length < 3 || /^GPS:/i.test(q)) { dl.innerHTML = ""; return; }
+
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+          try {
+            let res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=in&q=${encodeURIComponent(q + ", Rourkela, Odisha")}`); let data = await res.json(); if (!Array.isArray(data) \vert{}\vert{} !data.length) { res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=in&q=${encodeURIComponent(q + ", Odisha")}`);
+              data = await res.json();
+            }
+            lastResults = Array.isArray(data) ? data : [];
+            dl.innerHTML = lastResults.map(item => `<option value="${escR(item.display_name)}"></option>`).join("");
+          } catch (_) {}
+        }, 350);
+      });
+    }
+
+    setupLocationAutoSuggest("rPickup", "pickupSuggestions", "pickup");
+    setupLocationAutoSuggest("rDrop", "dropSuggestions", "drop");
+
     async function geocodePlace(text) {
       const raw = String(text || "").trim();
       const gpsMatch = raw.match(/^GPS:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/i);
       if (gpsMatch) return { lat: Number(gpsMatch[1]), lng: Number(gpsMatch[2]) };
-      const q = encodeURIComponent(raw + ", Odisha, India");
-      let res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
-      let data = await res.json();
-      if (!Array.isArray(data) || !data.length) {
-        res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(raw + ", India")}`);
+      let res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(raw + ", Rourkela, Odisha")}`); let data = await res.json(); if (!Array.isArray(data) \vert{}\vert{} !data.length) { res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(raw + ", India")}`);
         data = await res.json();
       }
       if (!Array.isArray(data) || !data.length) return null;
@@ -340,10 +378,13 @@
       msgEl.style.color = "#0f4c81";
       msgEl.textContent = "Map se road distance nikal rahe hain...";
       try {
-        const [p1, p2] = await Promise.all([geocodePlace(pickup), geocodePlace(drop)]);
+        const [p1, p2] = await Promise.all([
+          selectedCoords.pickup || geocodePlace(pickup),
+          selectedCoords.drop || geocodePlace(drop)
+        ]);
         if (!p1 || !p2) {
           msgEl.style.color = "#dc2626";
-          msgEl.textContent = "Location map par nahi mili — thoda clear naam (jaise 'Sector 16 Rourkela') likhein ya KM manually dalein.";
+          msgEl.textContent = "Location map par nahi mili — dropdown suggestion chunein ya KM manually dalein.";
           return;
         }
         let km = null;
@@ -401,35 +442,7 @@
     });
     document.getElementById("btnWaShare").addEventListener("click", () => {
       const txt = encodeURIComponent(document.getElementById("shareText").value);
-      const url = lastShareMobile.length >= 10 ? `https://wa.me/${lastShareMobile}?text=${txt}` : `https://wa.me/?text=${txt}`;
-      window.open(url, "_blank");
-    });
-    document.getElementById("btnCloseShare").addEventListener("click", () => {
-      document.getElementById("shareCard").classList.add("hidden");
-    });
-
-    document.querySelectorAll("input.upper").forEach(inp => {
-      inp.addEventListener("input", () => {
-        const s = inp.selectionStart, e = inp.selectionEnd;
-        inp.value = inp.value.toUpperCase();
-        try { inp.setSelectionRange(s, e); } catch (_) {}
-      });
-    });
-
-    function switchTab(target) {
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.getAttribute("data-tab") === target));
-      document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
-      document.getElementById("tab-" + target).classList.remove("hidden");
-      if (target === "book") { loadRides(); loadActivePilots(); }
-      if (target === "pilot-trips" && activePilot) loadPilotTrips();
-    }
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
-    });
-
-    if (linkedRideNo) {
-      switchTab("pilot-trips");
-      setMsg("ptMsg", `Ride ${linkedRideNo} open karne ke liye apna Pilot Mobile number daal kar login karein.`, "ok");
+      const url = lastShareMobile.length >= 10 ? `https://wa.me/${lastShareMobile}?text=${txt}` : `https://wa.me/?text=${txt}`; window.open(url, "_blank"); }); document.getElementById("btnCloseShare").addEventListener("click", () => { document.getElementById("shareCard").classList.add("hidden"); });  document.querySelectorAll("input.upper").forEach(inp => { inp.addEventListener("input", () => { const s = inp.selectionStart, e = inp.selectionEnd; inp.value = inp.value.toUpperCase(); try { inp.setSelectionRange(s, e); } catch (_) {} }); });  function switchTab(target) { document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.getAttribute("data-tab") === target)); document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden")); document.getElementById("tab-" + target).classList.remove("hidden"); if (target === "book") { loadRides(); loadActivePilots(); } if (target === "pilot-trips" && activePilot) loadPilotTrips(); } document.querySelectorAll(".tab-btn").forEach(btn => { btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab"))); });  if (linkedRideNo) { switchTab("pilot-trips"); setMsg("ptMsg", `Ride ${linkedRideNo} open karne ke liye apna Pilot Mobile number daal kar login karein.`, "ok");
     }
 
     function renderActiveAreasAndPilots() {
@@ -445,7 +458,7 @@
 
       const counts = {};
       online.forEach(p => {
-        const key = `${(p["city"] || "UNSPECIFIED").toUpperCase()} — ${(p["area"] || "MAIN").toUpperCase()}`;
+        const key = `${(p["city"] \vert{}\vert{} "UNSPECIFIED").toUpperCase()} — ${(p["area"] || "MAIN").toUpperCase()}`;
         counts[key] = (counts[key] || 0) + 1;
       });
       areaBox.innerHTML = Object.keys(counts).sort().map(k => `<span class="area-chip">${escR(k)} (${counts[k]})</span>`).join("");
@@ -477,7 +490,7 @@
               <div>${distTxt}</div>
             </div>
             <div style="color:#475569;font-size:11px;margin:3px 0;">
-              Area: <b>${escR((p["area"] || "-").toUpperCase())}, ${escR((p["city"] || "-").toUpperCase())}</b> • Mobile: <b>${escR(mob)}</b>
+              Area: <b>${escR((p["area"] || "-").toUpperCase())}, ${escR((p["city"] \vert{}\vert{} "-").toUpperCase())}</b> • Mobile: <b>${escR(mob)}</b>
             </div>
             <div style="margin-top:5px;">
               <a class="inline-btn call-btn" href="tel:${escR(mob)}">Call Pilot</a>
@@ -516,6 +529,7 @@
         setMsg("passGpsMsg", `GPS Ready (${passGps["lat"].toFixed(4)}, ${passGps["lng"].toFixed(4)}) — paas ke pilots upar sort ho gaye!`, "ok");
         if (!document.getElementById("rPickup").value) {
           document.getElementById("rPickup").value = `GPS:${passGps["lat"].toFixed(5)},${passGps["lng"].toFixed(5)}`;
+          selectedCoords.pickup = { lat: passGps["lat"], lng: passGps["lng"] };
         }
         renderActiveAreasAndPilots();
       }, err => {
@@ -549,7 +563,7 @@
       const box = document.getElementById("rPreview");
       const res = calculateRideFare(svc, km);
       if (res["error"]) { box.textContent = res["error"]; return; }
-      box.innerHTML = `<b>Customer Total Bill (Pilot ko dena): ₹${res["customerTotalBill"].toFixed(2)}</b> (Base ₹${res["baseFare"]} + 5% GST ₹${res["gst"].toFixed(2)})<br>Pilot Wallet se Ride Start par katega: <b>10% Admin (₹${res["adminCharge"].toFixed(2)}) + 1% PV (₹${res["pvReserve"].toFixed(2)}) + 5% GST (₹${res["gst"].toFixed(2)})</b><br><b>Pilot Net Payout: ₹${res["netPartner"].toFixed(2)}</b>`;
+      box.innerHTML = `<b>Customer Total Bill (Pilot ko dena): ₹${res["customerTotalBill"].toFixed(2)}</b> (Base ₹${res["baseFare"]} + 5\% GST ₹${res["gst"].toFixed(2)})<br>Pilot Wallet se Ride Start par katega: <b>10% Admin (₹${res["adminCharge"].toFixed(2)}) + 1% PV (₹${res["pvReserve"].toFixed(2)}) + 5\% GST (₹${res["gst"].toFixed(2)})</b><br><b>Pilot Net Payout: ₹${res["netPartner"].toFixed(2)}</b>`;
     }
     document.getElementById("rService").addEventListener("change", updateFarePreview);
     document.getElementById("rKm").addEventListener("input", updateFarePreview);
@@ -559,11 +573,11 @@
       const link = getRidePortalLink(r.rideNo);
       return [
         "*MAGICLIFES — RIDE REQUEST / RECEIPT*",
-        `Ride No: ${r.rideNo} | Status: ${r.status}`,
+        `Ride No: ${r.rideNo} \vert{} Status:${r.status}`,
         `Customer: ${r.customerName} (${r.customerMobile})`,
         `Vehicle: ${r.serviceName} (${r.km} km)`,
-        `Route: ${r.pickup} -> ${r.drop}`,
-        `Base Fare: Rs.${Number(r.baseFare).toFixed(2)} + 5% GST: Rs.${Number(r.gst).toFixed(2)}`,
+        `Route: ${r.pickup} ->${r.drop}`,
+        `Base Fare: Rs.${Number(r.baseFare).toFixed(2)} + 5\% GST: Rs.${Number(r.gst).toFixed(2)}`,
         `*Total Customer Bill: Rs.${Number(r.customerTotalBill).toFixed(2)}*`,
         `10% Admin Charge: Rs.${Number(r.adminCharge).toFixed(2)}`,
         `1% PV Reserve: ${Number(r.pvReserve).toFixed(2)} PV`,
@@ -588,28 +602,12 @@
       const fare = calculateRideFare(serviceCode, km);
       if (fare["error"]) return setMsg("rMsg", fare["error"], "err");
 
-      const rideNo = `RD-${String(Date["now"]()).slice(-6)}`;
-      const otp = getLast4Otp(memberId, customerMobile);
-
-      const rec = {
-        rideNo, otp, serviceCode, serviceName: fare["service"], sacCode: fare["sacCode"],
-        km: fare["km"], pickup, drop,
-        pickupLat: passGps ? passGps["lat"] : null,
-        pickupLng: passGps ? passGps["lng"] : null,
-        memberId, customerName, customerMobile,
-        baseFare: fare["baseFare"], gst: fare["gst"], customerTotalBill: fare["customerTotalBill"],
-        adminCharge: fare["adminCharge"], pvReserve: fare["pvReserve"], netPartner: fare["netPartner"],
-        pilotMobile: "", pilotName: "", status: "REQUESTED", walletDeducted: false,
-        createdAtMs: Date["now"](), createdAt: serverTimestamp()
-      };
-      try {
-        await addDoc(collection(fdb, "rides"), rec);
-        lastBookedRide = rec;
-        renderActiveAreasAndPilots();
-        setMsg("rMsg", `Ride ${rideNo} booked! Aapka private OTP: ${otp} (Pickup par pilot ko batayein). Upar pilot ke "WhatsApp + Link" button se request bhejein.`, "ok");
+      const rideNo = `RD-${String(Date["now"]()).slice(-6)}`; const otp = getLast4Otp(memberId, customerMobile);  const rec = { rideNo, otp, serviceCode, serviceName: fare["service"], sacCode: fare["sacCode"], km: fare["km"], pickup, drop, pickupLat: passGps ? passGps["lat"] : (selectedCoords.pickup ? selectedCoords.pickup.lat : null), pickupLng: passGps ? passGps["lng"] : (selectedCoords.pickup ? selectedCoords.pickup.lng : null), memberId, customerName, customerMobile, baseFare: fare["baseFare"], gst: fare["gst"], customerTotalBill: fare["customerTotalBill"], adminCharge: fare["adminCharge"], pvReserve: fare["pvReserve"], netPartner: fare["netPartner"], pilotMobile: "", pilotName: "", status: "REQUESTED", walletDeducted: false, createdAtMs: Date["now"](), createdAt: serverTimestamp() }; try { await addDoc(collection(fdb, "rides"), rec); lastBookedRide = rec; renderActiveAreasAndPilots(); setMsg("rMsg", `Ride ${rideNo} booked! Aapka private OTP: ${otp} (Pickup par pilot ko batayein). Upar pilot ke "WhatsApp + Link" button se request bhejein.`, "ok");
         openShareBox(`Ride Booking — ${rideNo}`, buildRideShareText(rec), "");
         document.getElementById("rPickup").value = "";
         document.getElementById("rDrop").value = "";
+        selectedCoords.pickup = null;
+        selectedCoords.drop = null;
         loadRides();
       } catch (e) { setMsg("rMsg", e["message"], "err"); }
     });
@@ -627,419 +625,4 @@
           const bCls = r.status === "COMPLETED" ? "b-ok" : (r.status === "STARTED" ? "b-start" : (r.status === "ASSIGNED" ? "b-asg" : "b-req"));
           const tr = document.createElement("tr");
           const pilotCall = r.pilotMobile ? `<a class="inline-btn call-btn" href="tel:${escR(r.pilotMobile)}">Call</a>` : "";
-          const endBtn = (r.status === "STARTED" || r.status === "ASSIGNED") ? `<button class="inline danger" data-rend="${escR(r["id"])}">End Ride</button>` : "";
-          const cmpBtn = r.pilotMobile ? `<button class="inline warn" data-rcmp="${escR(r["id"])}">Complain</button>` : "";
-          tr.innerHTML = `
-            <td style="font-family:monospace;font-weight:700;">${escR(r.rideNo)}</td>
-            <td>${r.serviceCode === "RIDE_2W" ? "2W" : (r.serviceCode === "RIDE_3W" ? "3W" : "4W")} (${escR(r.km)} km)</td>
-            <td>${escR(r.pickup)} → ${escR(r.drop)}</td>
-            <td>₹${Number(r.customerTotalBill).toFixed(2)}</td>
-            <td><b style="color:#0f766e;" title="ID/Mobile last 4 digits">${r.otp ? escR(r.otp) : "-"}</b></td>
-            <td><span class="badge ${bCls}">${escR(r.status)}</span>${r.pilotName ? `<br><span style="font-size:10px;">${escR(r.pilotName)}</span>` : ""}</td>
-            <td><button class="inline sec" data-sh="${escR(r["id"])}">WhatsApp</button>${pilotCall}${endBtn}${cmpBtn}</td>`;
-          tb.appendChild(tr);
-        });
-        tb.querySelectorAll("[data-sh]").forEach(b => b.addEventListener("click", () => {
-          const r = rows.find(x => x["id"] === b.getAttribute("data-sh"));
-          if (r) openShareBox(`Ride Receipt — ${r.rideNo}`, buildRideShareText(r), r.pilotMobile || r.customerMobile || "");
-        }));
-        tb.querySelectorAll("[data-rend]").forEach(b => b.addEventListener("click", async () => {
-          const rid = b.getAttribute("data-rend");
-          b.disabled = true;
-          try {
-            await updateDoc(doc(fdb, "rides", rid), { status: "COMPLETED", endedBy: "PASSENGER", completedAt: serverTimestamp() });
-            setMsg("rMsg", "Ride ENDED! Pilot aur passenger ka connection close ho gaya.", "ok");
-            loadRides();
-          } catch (e) {
-            b.disabled = false;
-            setMsg("rMsg", e["message"] || "End failed.", "err");
-          }
-        }));
-        tb.querySelectorAll("[data-rcmp]").forEach(b => b.addEventListener("click", () => {
-          const r = rows.find(x => x["id"] === b.getAttribute("data-rcmp"));
-          if (!r) return;
-          document.getElementById("cRideNo").value = r.rideNo || "";
-          document.getElementById("cPilotMobile").value = r.pilotMobile || "";
-          document.getElementById("cPilotName").value = r.pilotName || "";
-          document.getElementById("cCustName").value = r.customerName || "";
-          document.getElementById("cCustMobile").value = r.customerMobile || "";
-          switchTab("complaint");
-        }));
-      } catch (e) { tb.innerHTML = `<tr><td colspan="7">${escR(e["message"])}</td></tr>`; }
-    }
-    document.getElementById("btnLoadRides").addEventListener("click", loadRides);
-
-    document.getElementById("btnRegPilot").addEventListener("click", async () => {
-      const fullName = document.getElementById("pName").value.trim();
-      const mobile = document.getElementById("pMobile").value.trim();
-      const city = document.getElementById("pCity").value.trim().toUpperCase();
-      const area = document.getElementById("pArea").value.trim().toUpperCase();
-      const vehicleType = document.getElementById("pVehicleType").value;
-      const vehicleNo = document.getElementById("pVehicleNo").value.trim().toUpperCase();
-      const dlNumber = document.getElementById("pDl").value.trim().toUpperCase();
-      const idNumber = document.getElementById("pIdNo").value.trim();
-      const pan = document.getElementById("pPan").value.trim().toUpperCase();
-
-      if (!fullName || mobile.length !== 10 || !city || !area || !vehicleNo || !dlNumber || !idNumber || !pan) {
-        return setMsg("pMsg", "Saari mandatory details (Name, Mobile, City, Area, RC/Vehicle, DL, Aadhaar/ID, PAN) bharein.", "err");
-      }
-      try {
-        const existingSnap = await getDoc(doc(fdb, "pilots", mobile));
-        if (existingSnap.exists()) {
-          const exStatus = existingSnap["data"]()["status"];
-          if (exStatus === "APPROVED") return setMsg("pMsg", "Yeh mobile already APPROVED pilot hai. Pilot Trips tab se login karein.", "err");
-          if (exStatus === "SUSPENDED") return setMsg("pMsg", "Yeh mobile SUSPENDED hai. Re-registration allowed nahi hai — Admin se sampark karein.", "err");
-        }
-        await setDoc(doc(fdb, "pilots", mobile), {
-          fullName, name: fullName, mobile, city, area, vehicleType, vehicleNo, dlNumber, idNumber, pan,
-          onlineStatus: "ONLINE", status: "PENDING", createdAt: serverTimestamp()
-        }, { merge: true });
-        setMsg("pMsg", `Application submitted! Admin approval ke baad ${mobile} se login karein.`, "ok");
-        openShareBox("Pilot Registration", [
-          "*MAGICLIFES — PILOT APPLICATION*",
-          `Name: ${fullName} | Mobile: ${mobile}`,
-          `City / Area: ${city} — ${area}`,
-          `Vehicle: ${vehicleType} (${vehicleNo})`,
-          `DL: ${dlNumber} | PAN: ${pan}`,
-          `Status: PENDING ADMIN APPROVAL`
-        ].join("\n"), mobile);
-      } catch (e) { setMsg("pMsg", e["message"], "err"); }
-    });
-
-    function startPilotLiveListener() {
-      if (ridesUnsub) { ridesUnsub(); ridesUnsub = null; }
-      knownRequestedIds = new Set();
-      let initialLoad = true;
-      ridesUnsub = onSnapshot(query(collection(fdb, "rides"), orderBy("createdAt", "desc"), limit(15)), snap => {
-        if (!activePilot) return;
-        let newAlertRide = null;
-        snap.forEach(s => {
-          const r = s["data"]();
-          if (r["status"] === "REQUESTED" && (!r["serviceCode"] || r["serviceCode"] === activePilot["vehicleType"])) {
-            if (!initialLoad && !knownRequestedIds.has(s["id"])) {
-              newAlertRide = r;
-            }
-            knownRequestedIds.add(s["id"]);
-          }
-        });
-        initialLoad = false;
-        if (newAlertRide) {
-          playRideBeep();
-          const ban = document.getElementById("liveAlertBanner");
-          ban.textContent = `NEW RIDE ALERT: ${newAlertRide["rideNo"]} • ${newAlertRide["pickup"]} → ${newAlertRide["drop"]} (${newAlertRide["km"]} km) • ₹${Number(newAlertRide["netPartner"] || 0).toFixed(2)} Net`;
-          ban.classList.remove("hidden");
-          loadPilotTrips();
-        }
-      });
-    }
-
-    document.getElementById("btnPilotLogin").addEventListener("click", async () => {
-      const mob = document.getElementById("ptMobile").value.trim();
-      if (mob.length !== 10) return setMsg("ptMsg", "10-digit mobile number dalein.", "err");
-      try {
-        const snap = await getDoc(doc(fdb, "pilots", mob));
-        if (!snap.exists()) return setMsg("ptMsg", "Pilot application nahi mili.", "err");
-        const p = snap["data"]();
-        if (p["status"] !== "APPROVED") return setMsg("ptMsg", `Abhi status ${p["status"]} hai. Admin approval ke baad login hoga (ya suspended hain).`, "err");
-        const advBal = Number(p["advanceWallet"] || 0);
-        const isLocked = Boolean(p["locked"]) || advBal <= 0;
-        activePilot = { mobile: mob, name: p["fullName"] || p["name"] || mob, vehicleType: p["vehicleType"] || "RIDE_2W", advanceWallet: advBal, locked: isLocked };
-        document.getElementById("ptPanel").classList.remove("hidden");
-        document.getElementById("ptTitle").textContent = `Pilot: ${activePilot["name"]} (${activePilot["vehicleType"]})`;
-        document.getElementById("ptAdvBal").textContent = `₹${advBal.toFixed(2)}` + (isLocked ? " (LOCKED)" : "");
-        document.getElementById("ptAdvBal").style.color = isLocked ? "#dc2626" : "#15803d";
-        document.getElementById("ptCity").value = p["city"] || "";
-        document.getElementById("ptArea").value = p["area"] || "";
-        setMsg("ptMsg", isLocked ? "Advance balance ₹0 hai — Pilot LOCKED hai! Niche ₹100+ recharge submit karke unlock karein." : "Logged in! Live ride alerts ON hain.", isLocked ? "err" : "ok");
-        loadPilotTrips();
-        startPilotLiveListener();
-      } catch (e) { setMsg("ptMsg", e["message"], "err"); }
-    });
-
-    document.getElementById("btnPilotOnline").addEventListener("click", async () => {
-      if (!activePilot) return;
-      if (activePilot["locked"] || Number(activePilot["advanceWallet"] || 0) <= 0) {
-        return setMsg("ptGpsMsg", "Balance ₹0 / LOCKED hai — online nahi ja sakte! Pehle ₹100+ recharge submit karein.", "err");
-      }
-      await updateDoc(doc(fdb, "pilots", activePilot["mobile"]), { onlineStatus: "ONLINE" });
-      setMsg("ptGpsMsg", "Aap ONLINE hain — passengers ko aapka number aur GPS dikhega.", "ok");
-      loadActivePilots();
-    });
-    document.getElementById("btnPilotOffline").addEventListener("click", async () => {
-      if (!activePilot) return;
-      await updateDoc(doc(fdb, "pilots", activePilot["mobile"]), { onlineStatus: "OFFLINE" });
-      setMsg("ptGpsMsg", "Aap OFFLINE ho gaye hain — passenger list se hide ho gaye.", "");
-      loadActivePilots();
-    });
-    document.getElementById("btnUpdatePilotGps").addEventListener("click", () => {
-      if (!activePilot) return;
-      if (!navigator.geolocation) return setMsg("ptGpsMsg", "Browser mein GPS support nahi hai.", "err");
-      if (activePilot["locked"] || Number(activePilot["advanceWallet"] || 0) <= 0) {
-        return setMsg("ptGpsMsg", "Balance ₹0 / LOCKED hai — GPS update karke online nahi ja sakte. Pehle ₹100+ recharge submit karein.", "err");
-      }
-      const city = document.getElementById("ptCity").value.trim().toUpperCase();
-      const area = document.getElementById("ptArea").value.trim().toUpperCase();
-      setMsg("ptGpsMsg", "Current GPS fetch ho raha hai...", "");
-      navigator.geolocation.getCurrentPosition(async pos => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const keepOnline = !(activePilot["locked"] || Number(activePilot["advanceWallet"] || 0) <= 0);
-        await updateDoc(doc(fdb, "pilots", activePilot["mobile"]), {
-          lat, lng, city, area, onlineStatus: keepOnline ? "ONLINE" : "OFFLINE", locationUpdatedAtMs: Date["now"]()
-        });
-        setMsg("ptGpsMsg", `GPS Updated (${lat.toFixed(4)}, ${lng.toFixed(4)}) • ${area}, ${city} — ONLINE!`, "ok");
-        loadActivePilots();
-      }, err => {
-        setMsg("ptGpsMsg", "GPS error: " + err.message, "err");
-      }, { enableHighAccuracy: true, timeout: 10000 });
-    });
-
-    async function loadPilotTrips() {
-      if (!activePilot) return;
-      const tb = document.getElementById("ptTbody");
-      try {
-        const snap = await getDocs(query(collection(fdb, "rides"), orderBy("createdAt", "desc"), limit(PAGE)));
-        const rows = [];
-        tb.innerHTML = "";
-        snap.forEach(s => {
-          const r = { id: s["id"], ...s["data"]() };
-          if ((r.status === "REQUESTED" && (!r.serviceCode || r.serviceCode === activePilot["vehicleType"])) || r.pilotMobile === activePilot["mobile"]) rows.push(r);
-        });
-        if (linkedRideNo) {
-          rows.sort((a, b) => (a.rideNo === linkedRideNo ? -1 : (b.rideNo === linkedRideNo ? 1 : 0)));
-        }
-        if (rows.length === 0) { tb.innerHTML = '<tr><td colspan="6">No active rides right now.</td></tr>'; return; }
-        rows.forEach(r => {
-          const tr = document.createElement("tr");
-          if (linkedRideNo && r.rideNo === linkedRideNo) tr.style.background = "#fef9c3";
-          const navUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(r.pickup)}&destination=${encodeURIComponent(r.drop)}`;
-          const mapBtn = `<a class="inline-btn map-btn" target="_blank" href="${navUrl}">Map</a>`;
-          let actionHtml = mapBtn;
-          if (r.status === "REQUESTED") {
-            actionHtml = `<button class="inline ok" data-acc="${escR(r["id"])}">YES / Accept</button>${mapBtn}`;
-          } else if (r.status === "ASSIGNED" && r.pilotMobile === activePilot["mobile"]) {
-            actionHtml = `<input id="otp-${escR(r["id"])}" maxlength="4" placeholder="ID Last 4" style="width:74px;display:inline;padding:4px;" /> <button class="inline sec" data-start="${escR(r["id"])}">Start Ride</button>${mapBtn}`;
-          } else if (r.status === "STARTED" && r.pilotMobile === activePilot["mobile"]) {
-            actionHtml = `<button class="inline danger" data-end="${escR(r["id"])}">End Ride</button>${mapBtn}`;
-          } else if (r.status === "COMPLETED") {
-            actionHtml = `<button class="inline sec" data-ptsh="${escR(r["id"])}">Share</button>`;
-          }
-          const bCls = r.status === "COMPLETED" ? "b-ok" : (r.status === "STARTED" ? "b-start" : (r.status === "ASSIGNED" ? "b-asg" : "b-req"));
-          tr.innerHTML = `
-            <td style="font-family:monospace;font-weight:700;">${escR(r.rideNo)}</td>
-            <td>${escR(r.customerName)}<br><a style="font-size:10px;color:#0284c7;font-weight:700;" href="tel:${escR(r.customerMobile)}">${escR(r.customerMobile)}</a></td>
-            <td>${escR(r.pickup)} → ${escR(r.drop)} (${escR(r.km)} km)</td>
-            <td><b>₹${Number(r.netPartner).toFixed(2)}</b></td>
-            <td><span class="badge ${bCls}">${escR(r.status)}</span></td>
-            <td>${actionHtml}</td>`;
-          tb.appendChild(tr);
-        });
-
-        tb.querySelectorAll("[data-acc]").forEach(b => b.addEventListener("click", async () => {
-          const rid = b.getAttribute("data-acc");
-          b.disabled = true;
-          try {
-            const rideRef = doc(fdb, "rides", rid);
-            const pilotRef = doc(fdb, "pilots", activePilot["mobile"]);
-            await runTransaction(fdb, async (tx) => {
-              const [rSnap, pSnap] = await Promise.all([tx.get(rideRef), tx.get(pilotRef)]);
-              if (!rSnap.exists()) throw new Error("Ride nahi mili.");
-              const rd = rSnap["data"]();
-              if (rd["status"] !== "REQUESTED") throw new Error("Yeh ride pehle hi kisi pilot ne accept kar li hai.");
-              if (!pSnap.exists()) throw new Error("Pilot record nahi mila.");
-              const pd = pSnap["data"]();
-              const bal = Number(pd["advanceWallet"] || 0);
-              if (pd["status"] !== "APPROVED" || pd["locked"] || bal <= 0) {
-                throw new Error("Advance balance khatam (₹0) — Pilot LOCKED hai! Pehle recharge karein.");
-              }
-              if (rd["serviceCode"] && rd["serviceCode"] !== (pd["vehicleType"] || activePilot["vehicleType"])) {
-                throw new Error("Vehicle type match nahi karta (2W/4W).");
-              }
-              tx.update(rideRef, {
-                status: "ASSIGNED",
-                pilotMobile: activePilot["mobile"],
-                pilotName: activePilot["name"],
-                acceptedAt: serverTimestamp()
-              });
-            });
-            document.getElementById("liveAlertBanner").classList.add("hidden");
-            setMsg("ptMsg", "Ride accepted! Rider se call karke GPS on karwayein aur pickup par ID ke last 4 digits daal kar Start Ride tap karein.", "ok");
-            loadPilotTrips();
-          } catch (e) {
-            setMsg("ptMsg", e["message"] || "Accept failed.", "err");
-            loadPilotTrips();
-          }
-        }));
-
-        tb.querySelectorAll("[data-start]").forEach(b => b.addEventListener("click", async () => {
-          const rid = b.getAttribute("data-start");
-          const r = rows.find(x => x["id"] === rid);
-          const entered = (document.getElementById("otp-" + rid).value || "").trim();
-          if (!r || entered !== String(r.otp)) return setMsg("ptMsg", "Galat OTP! Rider se sahi ID last 4 digits lein.", "err");
-          b.disabled = true;
-          try {
-            const rideRef = doc(fdb, "rides", rid);
-            const pilotRef = doc(fdb, "pilots", activePilot["mobile"]);
-            const txRes = await runTransaction(fdb, async (tx) => {
-              const [rSnap, pSnap] = await Promise.all([tx.get(rideRef), tx.get(pilotRef)]);
-              if (!rSnap.exists()) throw new Error("Ride nahi mili.");
-              const rd = rSnap["data"]();
-              if (rd["status"] !== "ASSIGNED") throw new Error("Ride pehle hi start ya complete ho chuki hai.");
-              if (rd["pilotMobile"] !== activePilot["mobile"]) throw new Error("Yeh ride aapke naam assigned nahi hai.");
-              if (entered !== String(rd["otp"])) throw new Error("Galat OTP! Rider se sahi 4-digit OTP lein.");
-              if (!pSnap.exists()) throw new Error("Pilot record nahi mila.");
-              const pd = pSnap["data"]();
-              const deductAmt = Number((Number(rd["adminCharge"] || 0) + Number(rd["pvReserve"] || 0) + Number(rd["gst"] || 0)).toFixed(2));
-              const nextAdv = Number((Number(pd["advanceWallet"] || 0) - deductAmt).toFixed(2));
-              const lockNow = nextAdv <= 0;
-              tx.update(rideRef, { status: "STARTED", walletDeducted: true, startedAt: serverTimestamp() });
-              tx.update(pilotRef, {
-                advanceWallet: nextAdv,
-                locked: lockNow,
-                onlineStatus: lockNow ? "OFFLINE" : "ONLINE",
-                updatedAt: serverTimestamp()
-              });
-              return { rd, deductAmt, nextAdv, lockNow };
-            });
-
-            const rd = txRes["rd"];
-            await addDoc(collection(fdb, "gst_ledger"), {
-              sourceType: "RIDE_SERVICE", hsnSac: "9964", taxableValue: rd["baseFare"], gstRatePct: 5,
-              gstAmount: rd["gst"], refId: rid, createdAt: serverTimestamp()
-            });
-            await setDoc(doc(fdb, "stats", "global"), {
-              totalCollection: increment(Number(rd["customerTotalBill"] || 0)),
-              totalGstLiability: increment(Number(rd["gst"] || 0)),
-              totalAdminCharge: increment(Number(rd["adminCharge"] || 0)),
-              totalPayouts: increment(Number(rd["netPartner"] || 0)),
-              rideRoyaltyPv: increment(Number(rd["pvReserve"] || 0))
-            }, { merge: true });
-            if (rd["memberId"]) {
-              try { await updateDoc(doc(fdb, "members", rd["memberId"]), { ridePv: increment(Number(rd["pvReserve"] || 0)) }); } catch (_) {}
-            }
-            activePilot["advanceWallet"] = txRes["nextAdv"];
-            activePilot["locked"] = txRes["lockNow"];
-            document.getElementById("ptAdvBal").textContent = `₹${txRes["nextAdv"].toFixed(2)}` + (txRes["lockNow"] ? " (LOCKED)" : "");
-            document.getElementById("ptAdvBal").style.color = txRes["lockNow"] ? "#dc2626" : "#15803d";
-            setMsg("ptMsg", `Ride ${r.rideNo} STARTED! ₹${txRes["deductAmt"].toFixed(2)} Advance Wallet se kat gaya. Balance: ₹${txRes["nextAdv"].toFixed(2)}` + (txRes["lockNow"] ? " — BALANCE ₹0, AGLI RIDE KE LIYE RECHARGE KAREIN!" : ""), txRes["lockNow"] ? "err" : "ok");
-            loadPilotTrips();
-          } catch (e) {
-            b.disabled = false;
-            setMsg("ptMsg", e["message"] || "Start failed.", "err");
-            loadPilotTrips();
-          }
-        }));
-
-        tb.querySelectorAll("[data-end]").forEach(b => b.addEventListener("click", async () => {
-          const rid = b.getAttribute("data-end");
-          const r = rows.find(x => x["id"] === rid);
-          b.disabled = true;
-          try {
-            await updateDoc(doc(fdb, "rides", rid), { status: "COMPLETED", endedBy: "PILOT", completedAt: serverTimestamp() });
-            setMsg("ptMsg", `Ride ${r ? r.rideNo : ""} ENDED! Connection close ho gaya.`, "ok");
-            if (r) {
-              r.status = "COMPLETED";
-              openShareBox(`Completed Trip — ${r.rideNo}`, buildRideShareText(r), r.customerMobile || "");
-            }
-            loadPilotTrips();
-          } catch (e) {
-            b.disabled = false;
-            setMsg("ptMsg", e["message"] || "End failed.", "err");
-          }
-        }));
-
-        tb.querySelectorAll("[data-ptsh]").forEach(b => b.addEventListener("click", () => {
-          const r = rows.find(x => x["id"] === b.getAttribute("data-ptsh"));
-          if (r) openShareBox(`Trip Receipt — ${r.rideNo}`, buildRideShareText(r), r.customerMobile || "");
-        }));
-      } catch (e) { tb.innerHTML = `<tr><td colspan="6">${escR(e["message"])}</td></tr>`; }
-    }
-    document.getElementById("btnRefreshTrips").addEventListener("click", loadPilotTrips);
-
-    document.getElementById("btnPilotRecharge").addEventListener("click", async () => {
-      if (!activePilot) return;
-      const amt = Number(document.getElementById("prAmt").value) || 0;
-      const utr = document.getElementById("prUtr").value.trim().toUpperCase();
-      if (amt < 100) return setMsg("prMsg", "Minimum recharge ₹100 hai. Kripya ₹100 ya usse zyada amount dalein.", "err");
-      if (!utr) return setMsg("prMsg", "Payment UTR / Ref number zaroori hai.", "err");
-      try {
-        await addDoc(collection(fdb, "pilot_recharges"), {
-          pilotMobile: activePilot["mobile"],
-          pilotName: activePilot["name"],
-          amount: amt, utr, status: "PENDING",
-          createdAtMs: Date["now"](), createdAt: serverTimestamp()
-        });
-        document.getElementById("prUtr").value = "";
-        setMsg("prMsg", `₹${amt} Advance Recharge request submit ho gayi! Admin approval ke baad wallet mein balance add aur (agar lock hai to) auto-unlock ho jayega.`, "ok");
-      } catch (e) { setMsg("prMsg", e["message"], "err"); }
-    });
-
-    document.getElementById("btnSubmitComplaint").addEventListener("click", async () => {
-      const rideNo = document.getElementById("cRideNo").value.trim().toUpperCase();
-      const pilotMobile = document.getElementById("cPilotMobile").value.trim();
-      const pilotName = document.getElementById("cPilotName").value.trim();
-      const customerName = document.getElementById("cCustName").value.trim();
-      const customerMobile = document.getElementById("cCustMobile").value.trim();
-      const reason = document.getElementById("cReason").value.trim();
-      if (pilotMobile.length !== 10 || !customerName || customerMobile.length !== 10 || !reason) {
-        return setMsg("cMsg", "Pilot Mobile, Aapka Naam, Mobile aur Complaint Details zaroori hain.", "err");
-      }
-      try {
-        await addDoc(collection(fdb, "ride_complaints"), {
-          rideNo, pilotMobile, pilotName, customerName, customerMobile, reason,
-          status: "OPEN", createdAtMs: Date["now"](), createdAt: serverTimestamp()
-        });
-        document.getElementById("cReason").value = "";
-        setMsg("cMsg", "Complaint Admin ko bhej di gayi hai. Admin review karke action lega.", "ok");
-      } catch (e) { setMsg("cMsg", e["message"], "err"); }
-    });
-
-    const DEFAULT_RIDE_PAY = {
-      upiId: "9165131659-2@ybl",
-      accountHolder: "Mrs. Chunu Nanda",
-      bankName: "State Bank of India (SBI)",
-      accountNo: "44871128794",
-      ifsc: "SBIN0005762",
-      branch: "ROURKELA SECTOR 14, SUNDERGARH (Code: 5762)",
-      accountType: "SAVINGS BANK ACCOUNT",
-      note: "Payment ke baad UTR / Reference number submit karein.",
-      qrDataUrl: ""
-    };
-
-    async function loadRideAdminPay() {
-      const box = document.getElementById("rideAdminPayBox");
-      if (!box) return;
-      let p = Object.assign({}, DEFAULT_RIDE_PAY);
-      try {
-        const snap = await getDoc(doc(fdb, "settings", "portal"));
-        if (snap.exists() && snap["data"]()["paymentDetails"]) {
-          p = Object.assign({}, DEFAULT_RIDE_PAY, snap["data"]()["paymentDetails"]);
-        }
-      } catch (e) { console.error(e); }
-      const qr = p["qrDataUrl"]
-        ? `<div style="margin-top:6px;"><img src="${p["qrDataUrl"]}" alt="Admin QR" style="max-width:110px;border:1px solid #cbd5e1;border-radius:6px;" /></div>`
-        : "";
-      box.innerHTML =
-        `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">` +
-        `<span><b>UPI ID:</b> <span style="font-family:monospace;font-weight:700;color:#15803d;">${escR(p["upiId"])}</span></span>` +
-        `<button type="button" class="inline ok" id="btnCopyRideUpi" style="padding:3px 8px;font-size:10px;margin:0;">Copy UPI</button>` +
-        `</div>` +
-        `<div><b>Name:</b> ${escR(p["accountHolder"])} &nbsp;|&nbsp; <b>Bank:</b> ${escR(p["bankName"])}</div>` +
-        `<div><b>A/C:</b> <span style="font-family:monospace;">${escR(p["accountNo"])}</span> &nbsp;|&nbsp; <b>IFSC:</b> <span style="font-family:monospace;">${escR(p["ifsc"])}</span></div>` +
-        (p["branch"] ? `<div style="color:#475569;">${escR(p["branch"])}</div>` : "") +
-        qr;
-      const cbtn = document.getElementById("btnCopyRideUpi");
-      if (cbtn) {
-        cbtn.addEventListener("click", async () => {
-          try { await navigator.clipboard.writeText(p["upiId"]); setMsg("prMsg", "UPI ID copy ho gaya: " + p["upiId"], "ok"); }
-          catch (_) { prompt("Copy UPI ID:", p["upiId"]); }
-        });
-      }
-    }
-
-    loadRides();
-    loadActivePilots();
-    loadRideAdminPay();
-  </script>
-</body>
-</html>
+          const endBtn = (r.status === "STARTED" || r.status === "ASSIGNED") ? `<button class="inline danger" data-rend="${escR(r["id
