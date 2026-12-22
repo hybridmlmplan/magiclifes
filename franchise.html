@@ -1,1 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magiclifes — Franchise Holder Panel</title>
+  <style>
+    :root { --bg:#f4f7fb; --card:#fff; --primary:#0f4c81; --accent:#0ea5a4; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --ok:#15803d; --warn:#b45309; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:linear-gradient(135deg,#0f4c81,#0ea5a4); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    header h1 { margin:0; font-size:18px; }
+    .nav-links { display:flex; gap:10px; flex-wrap:wrap; }
+    .nav-links a { color:#e0f2fe; font-size:12px; text-decoration:none; font-weight:600; }
+    .container { max-width:980px; margin:0 auto; padding:12px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(15,23,42,.04); }
+    .card h2 { margin:0 0 10px; font-size:16px; color:var(--primary); }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
+    .kpi { background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:10px; }
+    .kpi .lbl { font-size:11px; color:var(--muted); font-weight:600; }
+    .kpi .val { font-size:16px; font-weight:700; margin-top:2px; }
+    label { display:block; font-size:11px; font-weight:600; color:var(--muted); margin:6px 0 3px; }
+    input,select,button { width:100%; padding:9px 11px; border-radius:9px; font-size:13px; }
+    input,select { border:1px solid var(--border); background:#fff; color:var(--text); }
+    .upper { text-transform:uppercase; }
+    button { border:none; background:var(--primary); color:#fff; font-weight:600; cursor:pointer; margin-top:10px; }
+    button.sec { background:var(--accent); }
+    button.ok { background:var(--ok); }
+    button.warn { background:var(--warn); }
+    button.danger { background:var(--danger); }
+    button.wa { background:#16a34a; }
+    textarea.share-txt { width:100%; min-height:115px; padding:9px; border:1px solid var(--border); border-radius:9px; font-size:12px; font-family:monospace; background:#f8fafc; color:var(--text); margin-top:8px; }
+    button.inline { width:auto; margin:2px 2px 2px 0; padding:5px 9px; font-size:11px; border-radius:7px; }
+    .msg { margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12px; background:#f8fafc; border:1px solid var(--border); word-break:break-word; }
+    .msg.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+    .msg.err { background:#fef2f2; border-color:#fecaca; color:var(--danger); }
+    .paybox { background:#f0fdf4; border:1px solid #86efac; border-radius:12px; padding:10px; margin-bottom:10px; font-size:12px; }
+    .upi-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #bbf7d0; border-radius:9px; padding:7px 9px; margin:6px 0; }
+    .upi-code { flex:1; min-width:150px; font-family:monospace; font-size:14px; font-weight:700; color:#0f172a; word-break:break-all; }
+    .preview { background:#f0fdfa; border:1px solid #99f6e4; border-radius:10px; padding:10px; margin-top:10px; font-size:12px; }
+    .tbl-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; min-width:540px; }
+    th,td { border-bottom:1px solid var(--border); padding:6px 5px; text-align:left; vertical-align:middle; }
+    th { background:#f8fafc; color:var(--muted); white-space:nowrap; }
+    .inv-box { border:2px solid var(--primary); border-radius:12px; padding:14px; background:#fff; margin-top:10px; font-size:12px; }
+    .hidden { display:none; }
+    @media print {
+      header, .no-print { display:none !important; }
+      body { background:#fff; }
+      .inv-box { border:1px solid #000; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Magiclifes — Franchise Holder Panel</h1>
+      <div style="font-size:11px;opacity:.9;">Multi-Category Cart • Billing &amp; Admin Orders • UPI / QR • WhatsApp Report</div>
+    </div>
+    <div class="nav-links">
+      <a href="./index.html">← Home</a>
+      <a href="./boards.html">11 Boards</a>
+      <a href="./admin.html">Finance Admin</a>
+      <a href="./member.html">Member Panel</a>
+    </div>
+  </header>
 
+  <main class="container">
+    <!-- LOGIN -->
+    <div id="frLoginCard" class="card">
+      <h2>Franchise Holder Login</h2>
+      <div class="grid2">
+        <div><label>Franchise Code</label><input id="fLoginCode" class="upper" placeholder="e.g. FR01" /></div>
+        <div><label>Registered Mobile (10 digits)</label><input id="fLoginMobile" maxlength="10" placeholder="10-digit mobile" /></div>
+      </div>
+      <button id="btnFrLogin">Open Franchise Dashboard</button>
+      <div id="fLoginMsg" class="msg">Admin dwara banaya gaya Franchise Code aur Mobile dalein.</div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="frDash" class="hidden">
+      <div class="card no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 id="frTitle" style="margin:0;">Franchise Dashboard</h2>
+            <div id="frSub" style="font-size:12px;color:var(--muted);"></div>
+          </div>
+          <button class="inline warn" id="btnFrLogout">Logout</button>
+        </div>
+        <div class="kpis" style="margin-top:10px;">
+          <div class="kpi"><div class="lbl">Available SKUs</div><div class="val" id="kSkuCount">0</div></div>
+          <div class="kpi"><div class="lbl">Total Units Left</div><div class="val" id="kUnits">0</div></div>
+          <div class="kpi"><div class="lbl">Recent Sales ₹</div><div class="val" id="kSales">₹0.00</div></div>
+          <div class="kpi"><div class="lbl">Recent PV Credited</div><div class="val" id="kPv">0</div></div>
+        </div>
+      </div>
+
+      <!-- INCOMING MEMBER PRODUCT / SERVICE ORDERS -->
+      <div class="card no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Incoming Member Product / Service Orders</h2>
+          <button type="button" class="inline sec" id="btnRefreshMemOrders" style="margin:0;">Refresh Orders</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Order No</th><th>Member</th><th>Product / Qty</th><th>Total ₹ / PV</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="memOrdTbody"><tr><td colspan="6">Loading...</td></tr></tbody>
+          </table>
+        </div>
+        <div id="memOrdMsg" class="msg">Member Panel se aaye orders yahan dikhenge — "Load to Bill" dabakar turant bill bana dein.</div>
+        <div id="frPilotBookBox" class="hidden" style="margin-top:10px;padding:12px;border:1.5px solid #0ea5a4;background:#f0fdfa;border-radius:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <b style="color:#0f4c81;font-size:13.5px;">Book Pilot for Emergency Home Delivery</b>
+            <button type="button" class="inline warn" id="btnClosePilotBox" style="margin:0;padding:3px 8px;">Close</button>
+          </div>
+          <div id="fpOrderInfo" style="font-size:11.5px;color:#334155;margin-bottom:8px;"></div>
+          <div class="grid3">
+            <div>
+              <label>Vehicle Type</label>
+              <select id="fpVehicle">
+                <option value="RIDE_2W">2W Bike (Min ₹40 • ₹9/km • Max 25 km)</option>
+                <option value="RIDE_3W">3W Auto (Min ₹60 • ₹15/km)</option>
+                <option value="RIDE_4W">4W Car (Min ₹200 / 10 km • ₹20/km extra)</option>
+              </select>
+            </div>
+            <div>
+              <label>Approx Distance (km)</label>
+              <input id="fpKm" type="number" min="1" step="0.5" value="3" />
+            </div>
+            <div>
+              <label>Pickup (Franchise)</label>
+              <input id="fpPickup" />
+            </div>
+          </div>
+          <div style="margin-top:6px;">
+            <label>Drop Address (Member Home Delivery)</label>
+            <input id="fpDrop" />
+          </div>
+          <div id="fpFarePreview" class="msg" style="margin-top:6px;background:#fff;font-weight:700;">Transport charge member ko dena padega.</div>
+          <button type="button" class="sec" id="btnConfirmFrPilot" style="margin-top:6px;">Confirm Pilot Booking for Delivery</button>
+        </div>
+      </div>
+
+      <!-- MEMBER BILLING (MULTI-CATEGORY CART) -->
+      <div class="card no-print">
+        <h2>New Member Billing — Multi-Product Cart</h2>
+        <div class="grid2">
+          <div>
+            <label>Member Plan ID</label>
+            <input id="bMemberId" class="upper" placeholder="e.g. CP1001" />
+          </div>
+          <div>
+            <label>Member Name (Auto-show)</label>
+            <input id="bMemberName" readonly style="background:#f8fafc;color:#0f766e;font-weight:700;" placeholder="ID dalte hi naam dikhega" />
+          </div>
+          <div>
+            <label>Filter Category</label>
+            <select id="bCategory"><option value="ALL">All Categories</option></select>
+          </div>
+          <div>
+            <label>Select Product (From Stock)</label>
+            <select id="bProduct"></select>
+          </div>
+          <div>
+            <label>Quantity</label>
+            <input id="bQty" type="number" min="1" value="1" />
+          </div>
+          <div style="display:flex;align-items:end;">
+            <button id="btnAddBillCart" style="margin-top:0;">+ Add to Bill Cart</button>
+          </div>
+        </div>
+        <div id="bPreview" class="preview">Product select karke "+ Add to Bill Cart" dabayein.</div>
+        <div class="tbl-wrap" style="margin-top:8px;">
+          <table style="min-width:460px;">
+            <thead><tr><th>Product</th><th>Qty</th><th>Base ₹</th><th>GST ₹</th><th>Total ₹</th><th>PV</th><th></th></tr></thead>
+            <tbody id="bCartTbody"><tr><td colspan="7">Cart khali hai.</td></tr></tbody>
+          </table>
+        </div>
+        <div id="bCartTotal" class="preview" style="background:#f8fafc;border-color:#cbd5e1;">Cart Total: ₹0.00 • 0 PV</div>
+        <button class="sec" id="btnCreateBill">Generate Combined Bill &amp; Credit PV</button>
+        <div id="bMsg" class="msg">CP/SMPL: 4% buyer ke khud ke wallet mein • TR100: 4% Sponsor ko • 18% Royalty TR100 Royalty achievers pool mein.</div>
+      </div>
+
+      <!-- DIGITAL REPORT / WHATSAPP SHARE BOX -->
+      <div id="invoiceCard" class="card hidden">
+        <div class="inv-box" id="invoiceBody"></div>
+        <div class="no-print" style="margin-top:10px;border-top:1px dashed var(--border);padding-top:8px;">
+          <label>Digital Report (Copy-Paste ya WhatsApp par bhejein)</label>
+          <textarea id="shareText" class="share-txt" readonly></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+            <button class="inline sec" id="btnCopyShare">Copy Report</button>
+            <button class="inline wa" id="btnWaShare">Send on WhatsApp</button>
+            <button class="inline" onclick="window.print()">Print PDF</button>
+            <button class="inline warn" id="btnCloseInv">Close</button>
+          </div>
+          <div id="shareMsg" class="msg hidden"></div>
+        </div>
+      </div>
+
+      <!-- ORDER PRODUCTS FROM ADMIN (MULTI-CATEGORY CART + ADMIN PAYMENT DETAILS) -->
+      <div class="card no-print">
+        <h2>Order Products from Admin — Multi-Product Cart</h2>
+        <div id="adminPayMountFr"></div>
+        <div class="grid2">
+          <div>
+            <label>Filter Category</label>
+            <select id="oCategory"><option value="ALL">All Categories</option></select>
+          </div>
+          <div>
+            <label>Select Product</label>
+            <select id="oProduct"></select>
+          </div>
+          <div>
+            <label>Order Quantity</label>
+            <input id="oQty" type="number" min="1" value="10" />
+          </div>
+          <div>
+            <label>Payment UTR / Reference (Optional)</label>
+            <input id="oUtr" class="upper" placeholder="UPI / Bank UTR No." />
+          </div>
+          <div style="display:flex;align-items:end;">
+            <button id="btnAddOrderCart" style="margin-top:0;">+ Add to Order Cart</button>
+          </div>
+        </div>
+        <div id="oPreview" class="preview">Product select karke "+ Add to Order Cart" dabayein.</div>
+        <div class="tbl-wrap" style="margin-top:8px;">
+          <table style="min-width:440px;">
+            <thead><tr><th>Product</th><th>Qty</th><th>Base ₹</th><th>GST ₹</th><th>Total ₹</th><th></th></tr></thead>
+            <tbody id="oCartTbody"><tr><td colspan="6">Order cart khali hai.</td></tr></tbody>
+          </table>
+        </div>
+        <div id="oCartTotal" class="preview" style="background:#f8fafc;border-color:#cbd5e1;">Order Total: ₹0.00</div>
+        <button class="sec" id="btnOrderAdmin">Submit Combined Stock Order</button>
+        <div id="oMsg" class="msg">Order submit hone ke baad WhatsApp par Admin ko bhi bhej sakte hain.</div>
+        <div class="tbl-wrap" style="margin-top:10px;">
+          <table>
+            <thead><tr><th>Order ID</th><th>Product</th><th>Qty</th><th>Est. Total ₹</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="ordersTbody"><tr><td colspan="6">No stock orders yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- AVAILABLE STOCK -->
+      <div class="card no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">My Available Stock</h2>
+          <button class="inline sec" id="btnRefreshFr">Refresh Stock &amp; Bills</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>SKU</th><th>Product</th><th>HSN/SAC</th><th>Avail Qty</th><th>Assoc Price (Incl)</th><th>GST %</th><th>PV</th></tr></thead>
+            <tbody id="stockTbody"><tr><td colspan="7">No stock received yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RECENT MEMBER SALES -->
+      <div class="card no-print">
+        <h2>Recent Member Bills (Latest 25)</h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Invoice</th><th>Member</th><th>Product</th><th>Qty</th><th>Total ₹</th><th>GST ₹</th><th>PV</th><th>Actions</th></tr></thead>
+            <tbody id="salesTbody"><tr><td colspan="8">No member bills yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { app, PORTAL_CONFIG, calculateRideFare } from "./config.js";
+    import {
+      getFirestore, collection, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
+      query, where, limit, getDocs, increment, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const fdb = getFirestore(app);
+    const PAGE = PORTAL_CONFIG["pageSize"] || 25;
+
+    const DEFAULT_PAY = {
+      upiId: "9165131659-2@ybl",
+      accountHolder: "Mrs. Chunu Nanda",
+      bankName: "State Bank of India (SBI)",
+      accountNo: "44871128794",
+      ifsc: "SBIN0005762",
+      branch: "ROURKELA SECTOR 14, SUNDERGARH (Code: 5762)",
+      accountType: "SAVINGS BANK ACCOUNT",
+      note: "Stock order payment ke baad UTR / Reference number enter karke order submit karein.",
+      qrDataUrl: ""
+    };
+
+    let adminPayCache = Object.assign({}, DEFAULT_PAY);
+    let activeFr = null;
+    let productMap = {};
+    let stockMap = {};
+    let verifiedMember = null;
+    let memberTimer = null;
+    let lastShareMobile = "";
+    let billCart = [];
+    let orderCart = [];
+
+    const setMsg = (id, text, type = "") => { const el = document.getElementById(id); el.className = "msg " + type; el.textContent = text; };
+    const splitIncl = (incl, gstPct) => {
+      const i = Math.max(0, Number(incl) || 0);
+      const r = Math.max(0, Number(gstPct) || 0);
+      const base = Number((i / (1 + r / 100)).toFixed(2));
+      const gst = Number((i - base).toFixed(2));
+      return { incl: Number(i.toFixed(2)), base, gst };
+    };
+
+    function renderAdminPayBox() {
+      const m = document.getElementById("adminPayMountFr");
+      if (!m) return;
+      const p = adminPayCache;
+      const qrHtml = p["qrDataUrl"]
+        ? `<div style="margin-top:8px;text-align:center;"><img src="${p["qrDataUrl"]}" alt="Payment QR" style="max-width:150px;border-radius:8px;border:1px solid #bbf7d0;" /></div>`
+        : "";
+      m.innerHTML = `
+        <div class="paybox">
+          <div style="font-weight:700;color:#166534;margin-bottom:4px;">Admin Stock Payment Account &amp; UPI (Copy / Pay &amp; Enter UTR)</div>
+          <div class="upi-row">
+            <span class="upi-code">${p["upiId"]}</span>
+            <button type="button" class="inline ok" data-copytxt="${p["upiId"]}">Copy UPI</button>
+          </div>
+          <div style="line-height:1.6;">
+            <b>Name:</b> ${p["accountHolder"]}<br />
+            <b>Bank:</b> ${p["bankName"]} (${p["accountType"] || "SAVINGS"})<br />
+            <b>A/C No.:</b> <span style="font-family:monospace;font-weight:700;">${p["accountNo"]}</span>
+            <button type="button" class="inline sec" data-copytxt="${p["accountNo"]}">Copy A/C</button><br />
+            <b>IFSC:</b> <span style="font-family:monospace;font-weight:700;">${p["ifsc"]}</span>
+            <button type="button" class="inline sec" data-copytxt="${p["ifsc"]}">Copy IFSC</button><br />
+            <b>Branch:</b> ${p["branch"] || "-"}<br />
+            <span style="color:#166534;">${p["note"] || ""}</span>
+          </div>
+          ${qrHtml}
+        </div>
+      `;
+      m.querySelectorAll("[data-copytxt]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const v = btn.getAttribute("data-copytxt");
+          try { await navigator.clipboard.writeText(v); btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = v.includes("@") ? "Copy UPI" : "Copy"; }, 1200); }
+          catch (_) { prompt("Copy:", v); }
+        });
+      });
+    }
+    async function loadAdminPayment() {
+      try {
+        const snap = await getDoc(doc(fdb, "settings", "portal"));
+        if (snap.exists() && snap["data"]()["paymentDetails"]) {
+          adminPayCache = Object.assign({}, DEFAULT_PAY, snap["data"]()["paymentDetails"]);
+        }
+      } catch (_) {}
+      renderAdminPayBox();
+    }
+
+    function openShareBox(text, mobile = "") {
+      lastShareMobile = String(mobile || "").replace(/[^0-9]/g, "");
+      if (lastShareMobile.length === 10) lastShareMobile = "91" + lastShareMobile;
+      document.getElementById("shareText").value = text;
+      document.getElementById("shareMsg").classList.add("hidden");
+    }
+    document.getElementById("btnCopyShare").addEventListener("click", async () => {
+      const txt = document.getElementById("shareText").value;
+      document.getElementById("shareText").select();
+      try { await navigator.clipboard.writeText(txt); setMsg("shareMsg", "Report copy ho gaya! Kisi bhi chat me paste karein.", "ok"); }
+      catch (_) { document.execCommand("copy"); setMsg("shareMsg", "Report copy ho gaya!", "ok"); }
+      document.getElementById("shareMsg").classList.remove("hidden");
+    });
+    document.getElementById("btnWaShare").addEventListener("click", () => {
+      const txt = encodeURIComponent(document.getElementById("shareText").value);
+      const url = lastShareMobile.length >= 10 ? `https://wa.me/${lastShareMobile}?text=${txt}` : `https://wa.me/?text=${txt}`;
+      window.open(url, "_blank");
+    });
+
+    document.querySelectorAll("input.upper").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const s = inp.selectionStart, e = inp.selectionEnd;
+        inp.value = inp.value.toUpperCase();
+        try { inp.setSelectionRange(s, e); } catch (_) {}
+      });
+    });
+
+    document.getElementById("btnFrLogin").addEventListener("click", async () => {
+      const code = document.getElementById("fLoginCode").value.trim().toUpperCase();
+      const mobile = document.getElementById("fLoginMobile").value.trim();
+      if (!code || mobile.length !== 10) return setMsg("fLoginMsg", "Franchise Code aur 10-digit mobile dalein.", "err");
+      try {
+        const snap = await getDoc(doc(fdb, "franchises", code));
+        if (!snap.exists()) return setMsg("fLoginMsg", `Franchise ${code} nahi mila.`, "err");
+        const f = snap["data"]();
+        if (String(f["mobile"] || "") !== mobile) return setMsg("fLoginMsg", "Mobile number match nahi hua.", "err");
+        activeFr = { code, name: f["name"] || code, city: f["city"] || "", gstin: f["gstin"] || "NA", mobile };
+        document.getElementById("frLoginCard").classList.add("hidden");
+        document.getElementById("frDash").classList.remove("hidden");
+        document.getElementById("frTitle").textContent = `${activeFr["name"]} (${activeFr.code})`;
+        document.getElementById("frSub").textContent = `City: ${activeFr.city || "-"} • GSTIN: ${activeFr.gstin} • Mobile: ${activeFr["mobile"]}`;
+        loadAdminPayment();
+        loadFranchiseData();
+        loadMemberProductOrders();
+      } catch (e) { setMsg("fLoginMsg", e.message, "err"); }
+    });
+
+    document.getElementById("btnFrLogout").addEventListener("click", () => {
+      activeFr = null;
+      document.getElementById("frDash").classList.add("hidden");
+      document.getElementById("frLoginCard").classList.remove("hidden");
+    });
+
+    async function lookupBillMember() {
+      const mid = document.getElementById("bMemberId").value.trim().toUpperCase();
+      const nameBox = document.getElementById("bMemberName");
+      verifiedMember = null;
+      if (!mid) { nameBox.value = ""; return; }
+      nameBox.value = "Checking...";
+      try {
+        const snap = await getDoc(doc(fdb, "members", mid));
+        if (!snap.exists()) { nameBox.value = "Member ID nahi mila"; nameBox.style.color = "#dc2626"; return; }
+        const m = snap["data"]();
+        verifiedMember = { id: mid, name: m["name"] || "NA", mobile: m["mobile"] || "", pan: m["pan"] || "NA", planCode: m["planCode"] || "", sponsorId: (m["sponsorId"] || "").toUpperCase() };
+        nameBox.value = `${verifiedMember["name"]} (${verifiedMember.planCode})`;
+        nameBox.style.color = "#15803d";
+        updateBillPreview();
+      } catch (e) { nameBox.value = "Error checking ID"; nameBox.style.color = "#dc2626"; }
+    }
+    document.getElementById("bMemberId").addEventListener("input", () => {
+      clearTimeout(memberTimer);
+      memberTimer = setTimeout(lookupBillMember, 350);
+    });
+    document.getElementById("bMemberId").addEventListener("blur", lookupBillMember);
+
+    function fillCategoryOptions(selId, items) {
+      const sel = document.getElementById(selId);
+      const prev = sel.value || "ALL";
+      const cats = Array.from(new Set(items.map(x => x.cat).filter(Boolean))).sort();
+      sel.innerHTML = '<option value="ALL">All Categories</option>';
+      cats.forEach(c => { sel.innerHTML += `<option value="${c}">${c}</option>`; });
+      if (cats.includes(prev) || prev === "ALL") sel.value = prev;
+    }
+
+    function populateBillProductSelect() {
+      const cat = document.getElementById("bCategory").value || "ALL";
+      const sel = document.getElementById("bProduct");
+      sel.innerHTML = "";
+      const skus = Object.keys(stockMap).filter(sku => {
+        const p = productMap[sku] || {};
+        return cat === "ALL" || (p["category"] || "General") === cat;
+      });
+      if (skus.length === 0) {
+        sel.innerHTML = '<option value="">No stock in this category</option>';
+      } else {
+        skus.forEach(sku => {
+          const p = productMap[sku] || {};
+          const avail = Number(stockMap[sku] || 0);
+          const assocIncl = Number(p["associateInclPrice"] || p["associatePrice"] || p["mrp"] || 0);
+          sel.innerHTML += `<option value="${sku}">${sku} — ${p["name"] || sku} (Avail: ${avail} • ₹${assocIncl})</option>`;
+        });
+      }
+      updateBillPreview();
+    }
+    document.getElementById("bCategory").addEventListener("change", populateBillProductSelect);
+
+    function populateOrderProductSelect() {
+      const cat = document.getElementById("oCategory").value || "ALL";
+      const oSel = document.getElementById("oProduct");
+      oSel.innerHTML = "";
+      const pKeys = Object.keys(productMap).filter(sku => {
+        const p = productMap[sku] || {};
+        return cat === "ALL" || (p["category"] || "General") === cat;
+      });
+      if (pKeys.length === 0) {
+        oSel.innerHTML = '<option value="">No products in this category</option>';
+      } else {
+        pKeys.forEach(sku => {
+          const p = productMap[sku] || {};
+          const frIncl = Number(p["franchiseInclPrice"] || p["associateInclPrice"] || p["mrp"] || 0);
+          oSel.innerHTML += `<option value="${sku}">${sku} — ${p["name"] || sku} (Rate: ₹${frIncl})</option>`;
+        });
+      }
+      updateOrderPreview();
+    }
+    document.getElementById("oCategory").addEventListener("change", populateOrderProductSelect);
+
+    function updateBillPreview() {
+      const sku = document.getElementById("bProduct").value;
+      const qty = Math.max(1, Number(document.getElementById("bQty").value) || 1);
+      const pvBox = document.getElementById("bPreview");
+      const p = productMap[sku];
+      if (!p) { pvBox.textContent = "Stock mein koi product select karein."; return; }
+      const unitIncl = Number(p["associateInclPrice"] || p["associatePrice"] || p["mrp"] || 0);
+      const gstPct = Number(p["gstRatePct"] || 0);
+      const sp = splitIncl(unitIncl * qty, gstPct);
+      const totalPv = Number(((Number(p["pv"]) || 0) * qty).toFixed(2));
+      const avail = Number(stockMap[sku] || 0);
+      const isTr = verifiedMember && verifiedMember.planCode === "TR100";
+      const fourTo = verifiedMember ? (isTr ? (verifiedMember.sponsorId || "ADMIN (ROOT)") : `${verifiedMember["id"]} (Self Wallet)`) : "Plan ke hisab se (CP/SMPL=Self, TR100=Sponsor)";
+      pvBox.innerHTML = `<b>₹${sp.incl.toFixed(2)}</b> (Base ₹${sp.base.toFixed(2)} + GST ${gstPct}% ₹${sp.gst.toFixed(2)}) • <b>${totalPv} PV</b> • Avail: <b>${avail}</b><br>4% → <b>${fourTo}</b> • 18% → <b>TR100 Royalty Pool</b>`;
+    }
+    document.getElementById("bProduct").addEventListener("change", updateBillPreview);
+    document.getElementById("bQty").addEventListener("input", updateBillPreview);
+
+    function renderBillCart() {
+      const tb = document.getElementById("bCartTbody");
+      tb.innerHTML = "";
+      if (billCart.length === 0) {
+        tb.innerHTML = '<tr><td colspan="7">Cart khali hai.</td></tr>';
+        document.getElementById("bCartTotal").textContent = "Cart Total: ₹0.00 • 0 PV";
+        return;
+      }
+      let sumBase = 0, sumGst = 0, sumTot = 0, sumPv = 0;
+      billCart.forEach((it, idx) => {
+        sumBase += it.taxableValue; sumGst += it.gstAmount; sumTot += it.totalAmount; sumPv += it.totalPv;
+        tb.innerHTML += `<tr>
+          <td>${it.productName}<br><span style="color:#64748b;font-size:10px;">${it.productId} (${it.category})</span></td>
+          <td>${it.qty}</td>
+          <td>₹${it.taxableValue.toFixed(2)}</td>
+          <td>₹${it.gstAmount.toFixed(2)}</td>
+          <td><b>₹${it.totalAmount.toFixed(2)}</b></td>
+          <td>${it.totalPv}</td>
+          <td><button class="inline danger" data-rmb="${idx}">×</button></td>
+        </tr>`;
+      });
+      tb.querySelectorAll("[data-rmb]").forEach(b => b.addEventListener("click", () => {
+        billCart.splice(Number(b.getAttribute("data-rmb")), 1);
+        renderBillCart();
+      }));
+      document.getElementById("bCartTotal").innerHTML = `<b>Cart Total (${billCart.length} items): ₹${sumTot.toFixed(2)}</b> • Base: ₹${sumBase.toFixed(2)} + GST: ₹${sumGst.toFixed(2)} • <b>${sumPv.toFixed(2)} PV</b>`;
+    }
+
+    document.getElementById("btnAddBillCart").addEventListener("click", () => {
+      const sku = document.getElementById("bProduct").value;
+      const qty = Math.max(1, Math.floor(Number(document.getElementById("bQty").value) || 0));
+      const p = productMap[sku];
+      if (!sku || !p || qty <= 0) return setMsg("bMsg", "Sahi product aur qty select karein.", "err");
+      const avail = Number(stockMap[sku] || 0);
+      const existing = billCart.find(x => x.productId === sku);
+      const newQty = (existing ? existing.qty : 0) + qty;
+      if (newQty > avail) return setMsg("bMsg", `${p["name"] || sku} ka available stock sirf ${avail} unit hai.`, "err");
+      const unitIncl = Number(p["associateInclPrice"] || p["associatePrice"] || p["mrp"] || 0);
+      const gstPct = Number(p["gstRatePct"] || 0);
+      const sp = splitIncl(unitIncl * newQty, gstPct);
+      const totalPv = Number(((Number(p["pv"]) || 0) * newQty).toFixed(2));
+      const item = {
+        productId: sku, productName: p["name"] || sku, category: p["category"] || "General", hsn: p["hsn"] || "NA",
+        qty: newQty, unitInclusivePrice: unitIncl, taxableValue: sp.base, gstRatePct: gstPct, gstAmount: sp.gst, totalAmount: sp.incl, totalPv
+      };
+      if (existing) Object.assign(existing, item); else billCart.push(item);
+      document.getElementById("bQty").value = 1;
+      setMsg("bMsg", `${item.productName} (${qty}) cart mein add ho gaya.`, "ok");
+      renderBillCart();
+    });
+
+    function updateOrderPreview() {
+      const sku = document.getElementById("oProduct").value;
+      const qty = Math.max(1, Number(document.getElementById("oQty").value) || 1);
+      const box = document.getElementById("oPreview");
+      const p = productMap[sku];
+      if (!p) { box.textContent = "Koi product select karein."; return; }
+      const unitFr = Number(p["franchiseInclPrice"] || p["associateInclPrice"] || p["mrp"] || 0);
+      const gstPct = Number(p["gstRatePct"] || 0);
+      const sp = splitIncl(unitFr * qty, gstPct);
+      box.innerHTML = `<b>Franchise Est.: ₹${sp.incl.toFixed(2)}</b> • Base: ₹${sp.base.toFixed(2)} + GST (${gstPct}%): ₹${sp.gst.toFixed(2)} (₹${unitFr.toFixed(2)}/unit)`;
+    }
+    document.getElementById("oProduct").addEventListener("change", updateOrderPreview);
+    document.getElementById("oQty").addEventListener("input", updateOrderPreview);
+
+    function renderOrderCart() {
+      const tb = document.getElementById("oCartTbody");
+      tb.innerHTML = "";
+      if (orderCart.length === 0) {
+        tb.innerHTML = '<tr><td colspan="6">Order cart khali hai.</td></tr>';
+        document.getElementById("oCartTotal").textContent = "Order Total: ₹0.00";
+        return;
+      }
+      let sumBase = 0, sumGst = 0, sumTot = 0;
+      orderCart.forEach((it, idx) => {
+        sumBase += it.taxableValue; sumGst += it.gstAmount; sumTot += it.totalAmount;
+        tb.innerHTML += `<tr>
+          <td>${it.productName}<br><span style="color:#64748b;font-size:10px;">${it.productId} (${it.category})</span></td>
+          <td>${it.qty}</td>
+          <td>₹${it.taxableValue.toFixed(2)}</td>
+          <td>₹${it.gstAmount.toFixed(2)}</td>
+          <td><b>₹${it.totalAmount.toFixed(2)}</b></td>
+          <td><button class="inline danger" data-rmo="${idx}">×</button></td>
+        </tr>`;
+      });
+      tb.querySelectorAll("[data-rmo]").forEach(b => b.addEventListener("click", () => {
+        orderCart.splice(Number(b.getAttribute("data-rmo")), 1);
+        renderOrderCart();
+      }));
+      document.getElementById("oCartTotal").innerHTML = `<b>Order Total (${orderCart.length} items): ₹${sumTot.toFixed(2)}</b> • Base: ₹${sumBase.toFixed(2)} + GST: ₹${sumGst.toFixed(2)}`;
+    }
+
+    document.getElementById("btnAddOrderCart").addEventListener("click", () => {
+      const sku = document.getElementById("oProduct").value;
+      const qty = Math.max(1, Math.floor(Number(document.getElementById("oQty").value) || 0));
+      const p = productMap[sku];
+      if (!sku || !p || qty <= 0) return setMsg("oMsg", "Sahi product aur qty select karein.", "err");
+      const existing = orderCart.find(x => x.productId === sku);
+      const newQty = (existing ? existing.qty : 0) + qty;
+      const unitFr = Number(p["franchiseInclPrice"] || p["associateInclPrice"] || p["mrp"] || 0);
+      const gstPct = Number(p["gstRatePct"] || 0);
+      const sp = splitIncl(unitFr * newQty, gstPct);
+      const item = {
+        productId: sku, productName: p["name"] || sku, category: p["category"] || "General", hsn: p["hsn"] || "NA",
+        qty: newQty, unitFranchiseInclPrice: unitFr, taxableValue: sp.base, gstRatePct: gstPct, gstAmount: sp.gst, totalAmount: sp.incl
+      };
+      if (existing) Object.assign(existing, item); else orderCart.push(item);
+      setMsg("oMsg", `${item.productName} (${qty}) order cart mein add ho gaya.`, "ok");
+      renderOrderCart();
+    });
+
+    async function loadOrderCatalogAndList() {
+      if (!activeFr) return;
+      const pItems = Object.keys(productMap).map(sku => ({ sku, cat: productMap[sku]["category"] || "General" }));
+      fillCategoryOptions("oCategory", pItems);
+      populateOrderProductSelect();
+
+      const tb = document.getElementById("ordersTbody");
+      tb.innerHTML = "";
+      try {
+        const oSnap = await getDocs(query(collection(fdb, "franchise_stock_orders"), where("franchiseCode", "==", activeFr.code), limit(50)));
+        const rows = [];
+        oSnap.forEach(s => rows.push({ id: s["id"], ...s["data"]() }));
+        rows.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        if (rows.length === 0) { tb.innerHTML = '<tr><td colspan="6">No stock orders yet.</td></tr>'; return; }
+        rows.slice(0, PAGE).forEach(r => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td style="font-family:monospace;">${r.orderNo || "-"}</td>
+            <td>${r.productName || r.productId}</td>
+            <td>${r.qty}</td>
+            <td>₹${Number(r.totalAmount || 0).toFixed(2)}</td>
+            <td><b>${r.status || "PENDING"}</b></td>
+            <td>${r.status === "PENDING" ? `<button class="inline danger" data-delord="${r["id"]}">Cancel</button>` : "-"}</td>`;
+          tb.appendChild(tr);
+        });
+        tb.querySelectorAll("[data-delord]").forEach(b => b.addEventListener("click", async () => {
+          if (!confirm("Cancel this pending order?")) return;
+          await deleteDoc(doc(fdb, "franchise_stock_orders", b.getAttribute("data-delord")));
+          setMsg("oMsg", "Order cancelled.", "ok");
+          loadOrderCatalogAndList();
+        }));
+      } catch (e) {
+        tb.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`;
+      }
+    }
+
+    document.getElementById("btnOrderAdmin").addEventListener("click", async () => {
+      if (!activeFr) return;
+      if (orderCart.length === 0) {
+        document.getElementById("btnAddOrderCart").click();
+        if (orderCart.length === 0) return;
+      }
+      const utr = document.getElementById("oUtr").value.trim().toUpperCase();
+      const orderNo = `ORD-${activeFr.code}-${String(Date["now"]()).slice(-5)}`;
+      let sumBase = 0, sumGst = 0, sumTot = 0;
+      const waLines = ["*MAGICLIFES — FRANCHISE STOCK ORDER*", `Order No: ${orderNo}`, `Franchise: ${activeFr["name"]} (${activeFr.code})`, utr ? `Payment UTR: ${utr}` : "Payment UTR: Pending", "---"];
+      const htmlRows = [];
+      try {
+        for (const it of orderCart) {
+          sumBase += it.taxableValue; sumGst += it.gstAmount; sumTot += it.totalAmount;
+          await addDoc(collection(fdb, "franchise_stock_orders"), {
+            orderNo, createdAtMs: Date["now"](),
+            franchiseCode: activeFr.code, franchiseName: activeFr["name"],
+            productId: it.productId, productName: it.productName, category: it.category, hsn: it.hsn,
+            qty: it.qty, unitFranchiseInclPrice: it.unitFranchiseInclPrice,
+            taxableValue: it.taxableValue, gstRatePct: it.gstRatePct, gstAmount: it.gstAmount,
+            totalAmount: it.totalAmount, paymentUtr: utr, status: "PENDING", createdAt: serverTimestamp()
+          });
+          waLines.push(`${it.productName} (${it.productId}) x ${it.qty} = Rs.${it.totalAmount.toFixed(2)}`);
+          htmlRows.push(`<tr><td>${it.productName}</td><td>${it.qty}</td><td>₹${it.taxableValue.toFixed(2)}</td><td>₹${it.gstAmount.toFixed(2)}</td><td><b>₹${it.totalAmount.toFixed(2)}</b></td></tr>`);
+        }
+        waLines.push("---", `Base: Rs.${sumBase.toFixed(2)} + GST: Rs.${sumGst.toFixed(2)}`, `*Grand Total (Tax Incl): Rs.${sumTot.toFixed(2)}*`, "Status: PENDING ADMIN APPROVAL");
+        document.getElementById("invoiceCard").classList.remove("hidden");
+        document.getElementById("invoiceBody").innerHTML = `<b>COMBINED STOCK ORDER: ${orderNo}</b><br>Franchise: ${activeFr["name"]} (${activeFr.code})${utr ? ` • UTR: <b>${utr}</b>` : ""}<table style="min-width:100%;margin-top:6px;"><thead><tr><th>Product</th><th>Qty</th><th>Base ₹</th><th>GST ₹</th><th>Total ₹</th></tr></thead><tbody>${htmlRows.join("")}</tbody></table><div style="margin-top:6px;"><b>Grand Total (Tax Incl): ₹${sumTot.toFixed(2)}</b> (Base ₹${sumBase.toFixed(2)} + GST ₹${sumGst.toFixed(2)})</div>`;
+        openShareBox(waLines.join("\n"), "");
+        orderCart = [];
+        document.getElementById("oUtr").value = "";
+        renderOrderCart();
+        setMsg("oMsg", `Combined Order ${orderNo} Admin ko bhej diya gaya (₹${sumTot.toFixed(2)}).`, "ok");
+        loadOrderCatalogAndList();
+      } catch (e) { setMsg("oMsg", e.message, "err"); }
+    });
+
+    async function loadFranchiseData() {
+      if (!activeFr) return;
+      productMap = {};
+      const pSnap = await getDocs(query(collection(fdb, "products"), limit(100)));
+      pSnap.forEach(s => { productMap[s["id"]] = s["data"](); });
+
+      stockMap = {};
+      try {
+        const rSnap = await getDocs(query(collection(fdb, "franchise_stock_ledger"), where("franchiseCode", "==", activeFr.code)));
+        rSnap.forEach(s => {
+          const d = s["data"]();
+          const pid = d["productId"];
+          stockMap[pid] = (stockMap[pid] || 0) + (Number(d["qty"]) || 0);
+        });
+      } catch (e) { setMsg("bMsg", e.message, "err"); }
+
+      let totalSalesAmt = 0, totalSalesPv = 0;
+      const salesRows = [];
+      try {
+        const sSnap = await getDocs(query(collection(fdb, "member_sales"), where("franchiseCode", "==", activeFr.code), limit(100)));
+        sSnap.forEach(s => {
+          const d = s["data"]();
+          const pid = d["productId"];
+          stockMap[pid] = (stockMap[pid] || 0) - (Number(d["qty"]) || 0);
+          totalSalesAmt += Number(d["totalAmount"] || 0);
+          totalSalesPv += Number(d["totalPv"] || 0);
+          salesRows.push({ id: s["id"], ...d });
+        });
+      } catch (_) {}
+
+      const stockTb = document.getElementById("stockTbody");
+      stockTb.innerHTML = "";
+      const skus = Object.keys(stockMap);
+      let unitsLeft = 0;
+      if (skus.length === 0) {
+        stockTb.innerHTML = '<tr><td colspan="7">Admin se abhi tak stock transfer nahi hua hai.</td></tr>';
+      } else {
+        skus.forEach(sku => {
+          const avail = Number(stockMap[sku] || 0);
+          if (avail > 0) unitsLeft += avail;
+          const p = productMap[sku] || {};
+          const assocIncl = Number(p["associateInclPrice"] || p["associatePrice"] || p["mrp"] || 0);
+          const gstPct = Number(p["gstRatePct"] || 0);
+          stockTb.innerHTML += `<tr>
+            <td style="font-weight:700;">${sku}</td>
+            <td>${p["name"] || sku}</td>
+            <td>${p["hsn"] || "NA"}</td>
+            <td><b>${avail}</b></td>
+            <td>₹${assocIncl.toFixed(2)}</td>
+            <td>${gstPct}%</td>
+            <td>${p["pv"] || 0}</td>
+          </tr>`;
+        });
+      }
+
+      fillCategoryOptions("bCategory", skus.map(sku => ({ sku, cat: (productMap[sku] || {})["category"] || "General" })));
+      populateBillProductSelect();
+
+      document.getElementById("kSkuCount").textContent = skus.length;
+      document.getElementById("kUnits").textContent = unitsLeft;
+      document.getElementById("kSales").textContent = "₹" + totalSalesAmt.toFixed(2);
+      document.getElementById("kPv").textContent = totalSalesPv.toFixed(2);
+      await loadOrderCatalogAndList();
+
+      salesRows.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      const salesTb = document.getElementById("salesTbody");
+      salesTb.innerHTML = "";
+      if (salesRows.length === 0) {
+        salesTb.innerHTML = '<tr><td colspan="8">No member bills yet.</td></tr>';
+      } else {
+        salesRows.slice(0, PAGE).forEach(r => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td style="font-family:monospace;">${r.invoiceNo || "-"}</td>
+            <td>${r.memberId}<br><span style="color:#64748b;font-size:10px;">${r.memberName || ""}</span></td>
+            <td>${r.productName || r.productId}</td>
+            <td>${r.qty}</td>
+            <td>₹${Number(r.totalAmount || 0).toFixed(2)}</td>
+            <td>₹${Number(r.gstAmount || 0).toFixed(2)}</td>
+            <td>${r.totalPv || 0}</td>
+            <td>
+              <button class="inline sec" data-print="${r["id"]}">Share</button>
+              <button class="inline danger" data-del="${r["id"]}">Del</button>
+            </td>`;
+          salesTb.appendChild(tr);
+        });
+        salesTb.querySelectorAll("[data-print]").forEach(b => b.addEventListener("click", () => {
+          const rec = salesRows.find(x => x["id"] === b.getAttribute("data-print"));
+          if (rec) showInvoice(rec);
+        }));
+        salesTb.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
+          const rec = salesRows.find(x => x["id"] === b.getAttribute("data-del"));
+          if (!rec || !confirm(`Delete bill ${rec.invoiceNo}? Stock & PV reverse ho jayenge.`)) return;
+          await deleteDoc(doc(fdb, "member_sales", rec["id"]));
+          await setDoc(doc(fdb, "stats", "global"), {
+            productRoyaltyPv: increment(-Number(rec.totalPv || 0)),
+            totalGstLiability: increment(-Number(rec.gstAmount || 0))
+          }, { merge: true });
+          try {
+            await updateDoc(doc(fdb, "members", rec.memberId), {
+              productPurchasePv: increment(-Number(rec.totalPv || 0))
+            });
+          } catch (_) {}
+          setMsg("bMsg", `Deleted bill ${rec.invoiceNo}.`, "ok");
+          loadFranchiseData();
+        }));
+      }
+    }
+    document.getElementById("btnRefreshFr").addEventListener("click", loadFranchiseData);
+
+    function showInvoice(rec) {
+      document.getElementById("invoiceCard").classList.remove("hidden");
+      document.getElementById("invoiceBody").innerHTML = `
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;border-bottom:1px solid #cbd5e1;padding-bottom:6px;">
+          <div><b style="font-size:15px;">MAGICLIFES — GST TAX INVOICE</b><br>Franchise: ${activeFr["name"]} (${activeFr.code}) • GSTIN: ${activeFr.gstin}</div>
+          <div style="text-align:right;"><b>Invoice:</b> ${rec.invoiceNo}<br><b>Date:</b> ${rec.dateStr || new Date().toLocaleDateString("en-IN")}</div>
+        </div>
+        <div style="margin:8px 0;"><b>Customer:</b> ${rec.memberName} (${rec.memberId}) • PAN: ${rec.memberPan || "NA"}</div>
+        <table style="min-width:100%;">
+          <thead><tr><th>Product</th><th>HSN/SAC</th><th>Qty</th><th>Taxable ₹</th><th>GST %</th><th>GST ₹</th><th>Total ₹</th></tr></thead>
+          <tbody><tr>
+            <td>${rec.productName}</td><td>${rec.hsn || "NA"}</td><td>${rec.qty}</td>
+            <td>₹${Number(rec.taxableValue).toFixed(2)}</td><td>${rec.gstRatePct}%</td>
+            <td>₹${Number(rec.gstAmount).toFixed(2)}</td><td><b>₹${Number(rec.totalAmount).toFixed(2)}</b></td>
+          </tr></tbody>
+        </table>
+        <div style="margin-top:8px;font-size:11px;color:#475569;">PV Credited: <b>${rec.totalPv} PV</b> (4% ${rec.directBonusTargetType === "SPONSOR_WALLET" ? "Sponsor: " + rec.directBonusTo : "Self Wallet"} • 18% TR100 Royalty Pool)</div>`;
+      const fourLabel = rec.directBonusTargetType === "SPONSOR_WALLET" ? `Sponsor (${rec.directBonusTo})` : `Self Wallet (${rec.memberId})`;
+      openShareBox([
+        "*MAGICLIFES — DIGITAL GST BILL*",
+        `Invoice: ${rec.invoiceNo} | Date: ${rec.dateStr || new Date().toLocaleDateString("en-IN")}`,
+        `Franchise: ${activeFr["name"]} (${activeFr.code})`,
+        `Member: ${rec.memberName} (${rec.memberId})`,
+        `Product: ${rec.productName} | HSN: ${rec.hsn || "NA"} | Qty: ${rec.qty}`,
+        `Base: Rs.${Number(rec.taxableValue).toFixed(2)} + GST (${rec.gstRatePct}%): Rs.${Number(rec.gstAmount).toFixed(2)}`,
+        `*Total Paid (Tax Incl): Rs.${Number(rec.totalAmount).toFixed(2)}*`,
+        `PV Credited: ${rec.totalPv} PV`,
+        `4% Bonus To: ${fourLabel}`,
+        `18% Royalty: TR100 Royalty Achievers Pool`
+      ].join("\n"), rec.memberMobile || "");
+    }
+    document.getElementById("btnCloseInv").addEventListener("click", () => {
+      document.getElementById("invoiceCard").classList.add("hidden");
+    });
+
+    document.getElementById("btnCreateBill").addEventListener("click", async () => {
+      if (!activeFr) return;
+      const mid = document.getElementById("bMemberId").value.trim().toUpperCase();
+      if (!mid) return setMsg("bMsg", "Member Plan ID dalein.", "err");
+      if (!verifiedMember || verifiedMember["id"] !== mid) {
+        await lookupBillMember();
+        if (!verifiedMember) return setMsg("bMsg", `Member ID ${mid} nahi mila.`, "err");
+      }
+      if (billCart.length === 0) {
+        document.getElementById("btnAddBillCart").click();
+        if (billCart.length === 0) return;
+      }
+
+      const invoiceNo = `INV-${activeFr.code}-${String(Date["now"]()).slice(-5)}`;
+      const dateStr = new Date().toLocaleDateString("en-IN");
+      const isTr = verifiedMember.planCode === "TR100";
+      const directTo = isTr ? (verifiedMember.sponsorId || "ADMIN_ROOT") : verifiedMember["id"];
+      const directType = isTr ? "SPONSOR_WALLET" : "SELF_WALLET";
+      const fourLabel = isTr ? `Sponsor (${directTo})` : `Self Wallet (${verifiedMember["id"]})`;
+
+      let sumBase = 0, sumGst = 0, sumTot = 0, sumPv = 0;
+      const htmlRows = [];
+      const waItems = [];
+
+      try {
+        for (const it of billCart) {
+          sumBase += it.taxableValue; sumGst += it.gstAmount; sumTot += it.totalAmount; sumPv += it.totalPv;
+          const rec = {
+            invoiceNo, dateStr, createdAtMs: Date["now"](),
+            franchiseCode: activeFr.code, franchiseName: activeFr["name"],
+            memberId: verifiedMember["id"], memberName: verifiedMember["name"], memberMobile: verifiedMember["mobile"], memberPan: verifiedMember.pan,
+            productId: it.productId, productName: it.productName, category: it.category, hsn: it.hsn,
+            qty: it.qty, unitInclusivePrice: it.unitInclusivePrice,
+            taxableValue: it.taxableValue, gstRatePct: it.gstRatePct, gstAmount: it.gstAmount,
+            totalAmount: it.totalAmount, totalPv: it.totalPv,
+            buyerPlanCode: verifiedMember.planCode,
+            directBonusPct: 4, directBonusTo: directTo, directBonusTargetType: directType,
+            royaltyPoolPct: 18, royaltyPoolTarget: "TR100_ROYALTY_ACHIEVERS",
+            poolType: "TR100_ROYALTY_18_DIRECT_OR_SELF_4",
+            createdAt: serverTimestamp()
+          };
+          const ref = await addDoc(collection(fdb, "member_sales"), rec);
+          await addDoc(collection(fdb, "gst_ledger"), {
+            sourceType: "MEMBER_SALE", hsnSac: it.hsn, taxableValue: it.taxableValue, gstRatePct: it.gstRatePct,
+            gstAmount: it.gstAmount, refId: ref["id"], createdAt: serverTimestamp()
+          });
+          htmlRows.push(`<tr><td>${it.productName}</td><td>${it.hsn}</td><td>${it.qty}</td><td>₹${it.taxableValue.toFixed(2)}</td><td>${it.gstRatePct}%</td><td>₹${it.gstAmount.toFixed(2)}</td><td><b>₹${it.totalAmount.toFixed(2)}</b></td></tr>`);
+          waItems.push(`${it.productName} x${it.qty} = Rs.${it.totalAmount.toFixed(2)} (${it.totalPv} PV)`);
+        }
+
+        await setDoc(doc(fdb, "stats", "global"), {
+          productRoyaltyPv: increment(Number(sumPv.toFixed(2))),
+          totalGstLiability: increment(Number(sumGst.toFixed(2)))
+        }, { merge: true });
+        await updateDoc(doc(fdb, "members", verifiedMember["id"]), {
+          productPurchasePv: increment(Number(sumPv.toFixed(2)))
+        });
+
+        document.getElementById("invoiceCard").classList.remove("hidden");
+        document.getElementById("invoiceBody").innerHTML = `
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;border-bottom:1px solid #cbd5e1;padding-bottom:6px;">
+            <div><b style="font-size:15px;">MAGICLIFES — GST TAX INVOICE</b><br>Franchise: ${activeFr["name"]} (${activeFr.code}) • GSTIN: ${activeFr.gstin}</div>
+            <div style="text-align:right;"><b>Invoice:</b> ${invoiceNo}<br><b>Date:</b> ${dateStr}</div>
+          </div>
+          <div style="margin:8px 0;"><b>Customer:</b> ${verifiedMember["name"]} (${verifiedMember["id"]}) • PAN: ${verifiedMember.pan || "NA"}</div>
+          <table style="min-width:100%;">
+            <thead><tr><th>Product</th><th>HSN</th><th>Qty</th><th>Base ₹</th><th>GST %</th><th>GST ₹</th><th>Total ₹</th></tr></thead>
+            <tbody>${htmlRows.join("")}</tbody>
+          </table>
+          <div style="margin-top:8px;font-size:12px;"><b>Grand Total (Tax Incl): ₹${sumTot.toFixed(2)}</b> (Base ₹${sumBase.toFixed(2)} + GST ₹${sumGst.toFixed(2)})<br>PV Credited: <b>${sumPv.toFixed(2)} PV</b> • 4%: <b>${fourLabel}</b> • 18%: <b>TR100 Royalty Pool</b></div>`;
+
+        openShareBox([
+          "*MAGICLIFES — COMBINED GST BILL*",
+          `Invoice: ${invoiceNo} | Date: ${dateStr}`,
+          `Franchise: ${activeFr["name"]} (${activeFr.code})`,
+          `Member: ${verifiedMember["name"]} (${verifiedMember["id"]})`,
+          "---",
+          ...waItems,
+          "---",
+          `Base: Rs.${sumBase.toFixed(2)} + GST: Rs.${sumGst.toFixed(2)}`,
+          `*Grand Total (Tax Incl): Rs.${sumTot.toFixed(2)}*`,
+          `Total PV: ${sumPv.toFixed(2)} PV`,
+          `4% Bonus To: ${fourLabel}`,
+          `18% Royalty: TR100 Royalty Achievers Pool`
+        ].join("\n"), verifiedMember["mobile"] || "");
+
+        billCart = [];
+        renderBillCart();
+        setMsg("bMsg", `Combined Bill ${invoiceNo} generated! ₹${sumTot.toFixed(2)} • ${sumPv.toFixed(2)} PV credited.`, "ok");
+        loadFranchiseData();
+      } catch (e) { setMsg("bMsg", e.message, "err"); }
+    });
+    // Incoming Member Product / Service Orders (from member.html Shop tab)
+    let cachedMemOrders = {};
+    async function loadMemberProductOrders() {
+      if (!activeFr) return;
+      const tb = document.getElementById("memOrdTbody");
+      if (!tb) return;
+      tb.innerHTML = '<tr><td colspan="6">Loading...</td></tr>';
+      cachedMemOrders = {};
+      try {
+        const snap = await getDocs(query(collection(fdb, "member_product_orders"), where("franchiseCode", "==", activeFr.code), limit(50)));
+        const rows = [];
+        snap.forEach(s => {
+          const obj = { id: s["id"], ...s["data"]() };
+          cachedMemOrders[obj["id"]] = obj;
+          rows.push(obj);
+        });
+        rows.sort((a, b) => Number(b["createdAtMs"] || 0) - Number(a["createdAtMs"] || 0));
+        tb.innerHTML = "";
+        if (!rows.length) {
+          tb.innerHTML = '<tr><td colspan="6">Abhi koi member product order nahi aaya hai.</td></tr>';
+          return;
+        }
+        rows.forEach(o => {
+          const st = o["status"] || "PENDING";
+          const oid = o["id"];
+          const isEm = o["deliveryType"] === "EMERGENCY_HOME_DELIVERY";
+          const emTag = isEm ? `<br><span style="display:inline-block;margin-top:2px;padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:700;background:#fef3c7;color:#b45309;">EMERGENCY DELIVERY</span>${o["deliveryAddress"] ? `<br><span style="font-size:9.5px;color:#475569;">${o["deliveryAddress"]}</span>` : ""}${o["pilotBookingId"] ? `<br><span style="font-size:9.5px;color:#0f766e;font-weight:700;">Pilot: ${o["pilotVehicle"] || ""} • ₹${Number(o["pilotFare"] || 0).toFixed(0)}</span>` : ""}` : "";
+          const pilotBtn = isEm && st === "PENDING" && !o["pilotBookingId"] ? `<button type="button" class="inline" style="background:#0ea5a4;" data-pilotmord="${oid}">Book Pilot</button>` : "";
+          const acts = st === "PENDING"
+            ? `<button type="button" class="inline sec" data-loadmord="${oid}">Load to Bill</button>${pilotBtn}<button type="button" class="inline ok" data-donemord="${oid}">Done</button><button type="button" class="inline warn" data-rejmord="${oid}">Rej</button>`
+            : `<button type="button" class="inline danger" data-delmord="${oid}">Del</button>`;
+          tb.innerHTML += `<tr>
+            <td><b>${o["orderNo"] || "-"}</b>${emTag}</td>
+            <td><b>${o["memberId"] || "-"}</b><br><span style="font-size:10px;color:#64748b;">${o["memberName"] || ""}</span></td>
+            <td>${o["productName"] || o["productId"]} × <b>${o["qty"] || 1}</b></td>
+            <td>₹${Number(o["totalAmount"] || 0).toFixed(2)}<br><span style="font-size:10px;color:#0f766e;">${Number(o["totalPv"] || 0).toFixed(2)} PV</span></td>
+            <td><span class="badge ${st === "COMPLETED" ? "APPROVED" : (st === "REJECTED" ? "REJECTED" : "PENDING")}">${st}</span></td>
+            <td>${acts}</td>
+          </tr>`;
+        });
+        tb.querySelectorAll("[data-loadmord]").forEach(b => b.addEventListener("click", async () => {
+          const o = cachedMemOrders[b.getAttribute("data-loadmord")];
+          if (!o) return;
+          document.getElementById("bMemberId").value = (o["memberId"] || "").toUpperCase();
+          try { await lookupBillMember(); } catch (_) {}
+          const sku = o["productId"];
+          const p = productMap[sku];
+          if (!p) return setMsg("memOrdMsg", `Product ${sku} abhi stock mein nahi mila. Pehle Admin se stock lein.`, "err");
+          const qty = Math.max(1, Number(o["qty"] || 1));
+          const gstPct = Number(p["gstRatePct"] || 0);
+          const unitIncl = Number(p["associateInclPrice"] ?? p["associatePrice"] ?? 0);
+          const sp = splitInclusive(unitIncl * qty, gstPct);
+          const totalPv = Number(((Number(p["pv"]) || 0) * qty).toFixed(2));
+          const exIdx = billCart.findIndex(x => x.sku === sku);
+          const item = { sku, name: p["name"] || sku, hsn: p["hsn"] || "NA", qty, unitIncl, base: sp.base, gstPct, gst: sp.gst, total: sp.incl, totalPv };
+          if (exIdx >= 0) billCart[exIdx] = item; else billCart.push(item);
+          renderBillCart();
+          setMsg("memOrdMsg", `Order ${o["orderNo"]} bill cart mein load ho gaya! Neeche "Generate Combined Bill & Credit PV" dabayein, phir yahan "Done" karein.`, "ok");
+        }));
+        tb.querySelectorAll("[data-donemord]").forEach(b => b.addEventListener("click", async () => {
+          await updateDoc(doc(fdb, "member_product_orders", b.getAttribute("data-donemord")), { status: "COMPLETED", updatedAt: serverTimestamp() });
+          setMsg("memOrdMsg", "Order COMPLETED mark ho gaya.", "ok");
+          loadMemberProductOrders();
+        }));
+        tb.querySelectorAll("[data-rejmord]").forEach(b => b.addEventListener("click", async () => {
+          await updateDoc(doc(fdb, "member_product_orders", b.getAttribute("data-rejmord")), { status: "REJECTED", updatedAt: serverTimestamp() });
+          setMsg("memOrdMsg", "Order REJECTED mark ho gaya.", "ok");
+          loadMemberProductOrders();
+        }));
+        tb.querySelectorAll("[data-delmord]").forEach(b => b.addEventListener("click", async () => {
+          if (!confirm("Delete member order record?")) return;
+          await deleteDoc(doc(fdb, "member_product_orders", b.getAttribute("data-delmord")));
+          loadMemberProductOrders();
+        }));
+        tb.querySelectorAll("[data-pilotmord]").forEach(b => b.addEventListener("click", () => {
+          const o = cachedMemOrders[b.getAttribute("data-pilotmord")];
+          if (!o) return;
+          activePilotOrder = o;
+          const box = document.getElementById("frPilotBookBox");
+          if (box) box.classList.remove("hidden");
+          document.getElementById("fpOrderInfo").textContent = `Order ${o["orderNo"] || "-"} • Member: ${o["memberId"] || ""} (${o["memberName"] || ""} / ${o["memberMobile"] || ""}) — Transport charge member pay karega.`;
+          document.getElementById("fpPickup").value = activeFr ? `${activeFr.name || activeFr.code} (${activeFr.code})` : "";
+          document.getElementById("fpDrop").value = o["deliveryAddress"] || "";
+          updateFrPilotPreview();
+          box?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }));
+      } catch (e) {
+        tb.innerHTML = `<tr><td colspan="6">${e["message"]}</td></tr>`;
+      }
+    }
+    const btnRefMord = document.getElementById("btnRefreshMemOrders");
+    if (btnRefMord) btnRefMord.addEventListener("click", loadMemberProductOrders);
+
+
+    let activePilotOrder = null;
+    function updateFrPilotPreview() {
+      const svc = document.getElementById("fpVehicle")?.value || "RIDE_2W";
+      const km = Number(document.getElementById("fpKm")?.value || 0);
+      const pv = document.getElementById("fpFarePreview");
+      if (!pv) return;
+      const calc = calculateRideFare(svc, km);
+      if (calc.error) { pv.textContent = calc.error; return; }
+      pv.textContent = `Estimated Member Payable: ₹${calc.customerTotalBill.toFixed(2)} (Base ₹${calc.baseFare} + 5% GST ₹${calc.gst}) | Net Pilot: ₹${calc.netPartner} (10% Admin ₹${calc.adminCharge} + 1% PV ₹${calc.pvReserve})`;
+    }
+    document.getElementById("fpVehicle")?.addEventListener("change", updateFrPilotPreview);
+    document.getElementById("fpKm")?.addEventListener("input", updateFrPilotPreview);
+    document.getElementById("btnClosePilotBox")?.addEventListener("click", () => {
+      document.getElementById("frPilotBookBox")?.classList.add("hidden");
+      activePilotOrder = null;
+    });
+    document.getElementById("btnConfirmFrPilot")?.addEventListener("click", async () => {
+      if (!activePilotOrder || !activeFr) return;
+      const svc = document.getElementById("fpVehicle")?.value || "RIDE_2W";
+      const km = Number(document.getElementById("fpKm")?.value || 0);
+      const pickup = (document.getElementById("fpPickup")?.value || "").trim();
+      const drop = (document.getElementById("fpDrop")?.value || "").trim();
+      const calc = calculateRideFare(svc, km);
+      if (calc.error) return setMsg("memOrdMsg", calc.error, "err");
+      if (!pickup || !drop) return setMsg("memOrdMsg", "Pickup aur Drop address zaroori hai.", "err");
+      try {
+        const otp = String(Math.floor(1000 + Math.random() * 9000));
+        const rideRef = await addDoc(collection(fdb, "rides"), {
+          serviceCode: svc,
+          rideType: "EMERGENCY_DELIVERY",
+          orderNo: activePilotOrder["orderNo"] || "",
+          orderDocId: activePilotOrder["id"],
+          bookedBy: "FRANCHISE",
+          franchiseCode: activeFr.code,
+          memberId: activePilotOrder["memberId"] || "",
+          customerName: activePilotOrder["memberName"] || "",
+          customerMobile: activePilotOrder["memberMobile"] || "",
+          pickup, drop, km,
+          baseFare: calc.baseFare,
+          gst: calc.gst,
+          customerTotalBill: calc.customerTotalBill,
+          adminCharge: calc.adminCharge,
+          pvReserve: calc.pvReserve,
+          netPartner: calc.netPartner,
+          farePaidBy: "MEMBER",
+          otp,
+          status: "REQUESTED",
+          createdAt: serverTimestamp()
+        });
+        const vLabel = svc === "RIDE_4W" ? "4W" : (svc === "RIDE_3W" ? "3W" : "2W");
+        await updateDoc(doc(fdb, "member_product_orders", activePilotOrder["id"]), {
+          pilotBookingId: rideRef.id,
+          pilotVehicle: vLabel,
+          pilotFare: calc.customerTotalBill,
+          updatedAt: serverTimestamp()
+        });
+        setMsg("memOrdMsg", `Pilot (${vLabel}) booked for ${activePilotOrder["orderNo"]}! Est. ₹${calc.customerTotalBill.toFixed(2)} (member pay karega). OTP: ${otp}`, "ok");
+        document.getElementById("frPilotBookBox")?.classList.add("hidden");
+        activePilotOrder = null;
+        loadMemberProductOrders();
+      } catch (e) {
+        setMsg("memOrdMsg", e["message"] || String(e), "err");
+      }
+    });
+
+  </script>
+</body>
+</html>
