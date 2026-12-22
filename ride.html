@@ -41,6 +41,12 @@
     .area-chip { display:inline-block; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; border-radius:999px; padding:4px 10px; font-size:11px; font-weight:700; margin:3px 4px 3px 0; }
     .pilot-box { border:1px solid var(--border); background:#f8fafc; border-radius:10px; padding:10px; margin-bottom:8px; font-size:12px; }
     .alert-banner { background:#fef3c7; border:2px solid #f59e0b; color:#92400e; border-radius:12px; padding:10px 12px; margin-bottom:10px; font-size:13px; font-weight:700; }
+    .suggest-wrap { position:relative; }
+    .suggest-list { position:absolute; left:0; right:0; top:100%; z-index:50; background:#fff; border:1px solid #cbd5e1; border-top:none; border-radius:0 0 10px 10px; max-height:220px; overflow-y:auto; box-shadow:0 8px 18px rgba(15,23,42,.12); }
+    .suggest-item { padding:9px 10px; font-size:12px; color:#0f172a; border-bottom:1px solid #f1f5f9; cursor:pointer; }
+    .suggest-item:last-child { border-bottom:none; }
+    .suggest-item:hover, .suggest-item:active { background:#e0f2fe; }
+    .suggest-empty { padding:8px 10px; font-size:11px; color:#64748b; }
     .tbl-wrap { overflow-x:auto; }
     table { width:100%; border-collapse:collapse; font-size:12px; min-width:540px; }
     th,td { border-bottom:1px solid var(--border); padding:6px 5px; text-align:left; vertical-align:middle; }
@@ -59,7 +65,7 @@
   <header>
     <div>
       <h1>Magiclifes — Ride &amp; Transport Panel</h1>
-      <div style="font-size:11px;opacity:.9;">Auto-Suggest Map KM • GPS Nearest Pilots • WhatsApp Link • ID Last-4 OTP • Dual End Button • SAC 9964</div>
+      <div style="font-size:11px;opacity:.9;">Custom Dropdown Map KM • GPS Nearest Pilots • WhatsApp Link • ID Last-4 OTP • Dual End Button • SAC 9964</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
@@ -139,20 +145,20 @@
             <label>Distance (km) *</label>
             <input id="rKm" type="number" min="0.5" step="0.5" value="5" />
           </div>
-          <div>
+          <div class="suggest-wrap">
             <label>Pickup Location *</label>
-            <input id="rPickup" list="pickupSuggestions" placeholder="Type 3 letters e.g. Sector 16" autocomplete="off" />
-            <datalist id="pickupSuggestions"></datalist>
+            <input id="rPickup" placeholder="Type 3 letters e.g. Sector 16" autocomplete="off" />
+            <div id="pickupSuggestions" class="suggest-list hidden"></div>
           </div>
-          <div>
+          <div class="suggest-wrap">
             <label>Drop Location *</label>
-            <input id="rDrop" list="dropSuggestions" placeholder="Type 3 letters e.g. Railway Station" autocomplete="off" />
-            <datalist id="dropSuggestions"></datalist>
+            <input id="rDrop" placeholder="Type 3 letters e.g. Railway" autocomplete="off" />
+            <div id="dropSuggestions" class="suggest-list hidden"></div>
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
           <button type="button" class="inline ok" id="btnAutoCalcKm" style="margin:0;padding:8px 12px;font-size:12px;">Auto KM Calculate (Map)</button>
-          <span id="autoKmMsg" style="font-size:11px;color:var(--muted);">Type karke suggestion list se location chunein, fir button dabayein (minimum fix fare safe rahega).</span>
+          <span id="autoKmMsg" style="font-size:11px;color:var(--muted);">Type karke dropdown se location tap karein, fir button dabayein (minimum fix fare safe rahega).</span>
         </div>
         <div id="rPreview" class="preview">Distance dalein — live fare breakdown dikhega.</div>
         <button class="sec" id="btnBookRide">Confirm Ride Booking (Get WhatsApp Link)</button>
@@ -320,27 +326,26 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    // AUTO-SUGGEST LOCATION DROPDOWN + EXACT PIN COORDINATES
+    // VISIBLE CUSTOM DROPDOWN (WORKS ON ALL MOBILE BROWSERS)
     const selectedCoords = { pickup: null, drop: null };
 
     function setupLocationAutoSuggest(inputId, listId, key) {
       const inp = document.getElementById(inputId);
-      const dl = document.getElementById(listId);
+      const box = document.getElementById(listId);
       let timer = null;
-      let lastResults = [];
 
       inp.addEventListener("input", () => {
         const q = inp.value.trim();
-        const matched = lastResults.find(x => x.display_name === q);
-        if (matched) {
-          selectedCoords[key] = { lat: Number(matched.lat), lng: Number(matched.lon) };
+        selectedCoords[key] = null;
+        if (q.length < 3 || /^GPS:/i.test(q)) {
+          box.innerHTML = "";
+          box.classList.add("hidden");
           return;
         }
-        selectedCoords[key] = null;
-        if (q.length < 3 || /^GPS:/i.test(q)) { dl.innerHTML = ""; return; }
-
         clearTimeout(timer);
         timer = setTimeout(async () => {
+          box.innerHTML = '<div class="suggest-empty">Searching locations...</div>';
+          box.classList.remove("hidden");
           try {
             let res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=in&q=${encodeURIComponent(q + ", Rourkela, Odisha")}`);
             let data = await res.json();
@@ -348,10 +353,31 @@
               res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=in&q=${encodeURIComponent(q + ", Odisha")}`);
               data = await res.json();
             }
-            lastResults = Array.isArray(data) ? data : [];
-            dl.innerHTML = lastResults.map(item => `<option value="${escR(item.display_name)}"></option>`).join("");
-          } catch (_) {}
+            if (!Array.isArray(data) || !data.length) {
+              box.innerHTML = '<div class="suggest-empty">Koi match nahi mila — alag spelling try karein.</div>';
+              return;
+            }
+            box.innerHTML = data.map((item, idx) =>
+              `<div class="suggest-item" data-idx="${idx}">${escR(item.display_name)}</div>`
+            ).join("");
+            box.querySelectorAll(".suggest-item").forEach(el => {
+              el.addEventListener("click", () => {
+                const chosen = data[Number(el.getAttribute("data-idx"))];
+                inp.value = chosen.display_name;
+                selectedCoords[key] = { lat: Number(chosen.lat), lng: Number(chosen.lon) };
+                box.classList.add("hidden");
+              });
+            });
+          } catch (_) {
+            box.innerHTML = '<div class="suggest-empty">Network error — KM manually dalein.</div>';
+          }
         }, 350);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!inp.contains(e.target) && !box.contains(e.target)) {
+          box.classList.add("hidden");
+        }
       });
     }
 
