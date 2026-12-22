@@ -59,7 +59,7 @@
   <header>
     <div>
       <h1>Magiclifes — Ride &amp; Transport Panel</h1>
-      <div style="font-size:11px;opacity:.9;">GPS Nearest Pilots • WhatsApp Link • ID Last-4 OTP • Dual End Button • SAC 9964</div>
+      <div style="font-size:11px;opacity:.9;">Auto Map KM • GPS Nearest Pilots • WhatsApp Link • ID Last-4 OTP • Dual End Button • SAC 9964</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
@@ -135,9 +135,16 @@
               <option value="RIDE_4W">Four-Wheeler (Min ₹200 up to 10 km, ₹20/km extra)</option>
             </select>
           </div>
-          <div><label>Distance (km) *</label><input id="rKm" type="number" min="0.5" step="0.5" value="5" /></div>
-          <div><label>Pickup Location *</label><input id="rPickup" placeholder="e.g. Main Square" /></div>
-          <div><label>Drop Location *</label><input id="rDrop" placeholder="e.g. Railway Station" /></div>
+          <div>
+            <label>Distance (km) *</label>
+            <input id="rKm" type="number" min="0.5" step="0.5" value="5" />
+          </div>
+          <div><label>Pickup Location *</label><input id="rPickup" placeholder="e.g. Sector 16 Rourkela" /></div>
+          <div><label>Drop Location *</label><input id="rDrop" placeholder="e.g. Rourkela Railway Station" /></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+          <button type="button" class="inline ok" id="btnAutoCalcKm" style="margin:0;padding:8px 12px;font-size:12px;">Auto KM Calculate (Map)</button>
+          <span id="autoKmMsg" style="font-size:11px;color:var(--muted);">Pickup &amp; Drop bhar ke click karein — KM auto fill hoga (minimum fix fare safe rahega).</span>
         </div>
         <div id="rPreview" class="preview">Distance dalein — live fare breakdown dikhega.</div>
         <button class="sec" id="btnBookRide">Confirm Ride Booking (Get WhatsApp Link)</button>
@@ -305,6 +312,61 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
+    // FREE OPENSTREETMAP GEOCODING + OSRM ROAD DISTANCE
+    async function geocodePlace(text) {
+      const raw = String(text || "").trim();
+      const gpsMatch = raw.match(/^GPS:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/i);
+      if (gpsMatch) return { lat: Number(gpsMatch[1]), lng: Number(gpsMatch[2]) };
+      const q = encodeURIComponent(raw + ", Odisha, India");
+      let res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
+      let data = await res.json();
+      if (!Array.isArray(data) || !data.length) {
+        res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(raw + ", India")}`);
+        data = await res.json();
+      }
+      if (!Array.isArray(data) || !data.length) return null;
+      return { lat: Number(data[0].lat), lng: Number(data[0].lon) };
+    }
+
+    async function autoCalculateMapKm() {
+      const pickup = document.getElementById("rPickup").value.trim();
+      const drop = document.getElementById("rDrop").value.trim();
+      const msgEl = document.getElementById("autoKmMsg");
+      if (!pickup || !drop) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "Pehle Pickup aur Drop location dono bharein.";
+        return;
+      }
+      msgEl.style.color = "#0f4c81";
+      msgEl.textContent = "Map se road distance nikal rahe hain...";
+      try {
+        const [p1, p2] = await Promise.all([geocodePlace(pickup), geocodePlace(drop)]);
+        if (!p1 || !p2) {
+          msgEl.style.color = "#dc2626";
+          msgEl.textContent = "Location map par nahi mili — thoda clear naam (jaise 'Sector 16 Rourkela') likhein ya KM manually dalein.";
+          return;
+        }
+        let km = null;
+        try {
+          const osrmRes = await fetch(`https://router.project-osrm.org/route/v1/driving/${p1.lng},${p1.lat};${p2.lng},${p2.lat}?overview=false`);
+          const osrmData = await osrmRes.json();
+          if (osrmData && osrmData.routes && osrmData.routes[0]) {
+            km = osrmData.routes[0].distance / 1000;
+          }
+        } catch (_) {}
+        if (km == null) km = distKm(p1.lat, p1.lng, p2.lat, p2.lng);
+        const roundedKm = Math.max(0.5, Math.round(km * 2) / 2);
+        document.getElementById("rKm").value = roundedKm;
+        updateFarePreview();
+        msgEl.style.color = "#15803d";
+        msgEl.textContent = `Map Distance: ${roundedKm} km auto-fill ho gaya! (Minimum fix fare automatic apply hai.)`;
+      } catch (e) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "Distance fetch nahi ho paya — kripya KM manually dalein.";
+      }
+    }
+    document.getElementById("btnAutoCalcKm").addEventListener("click", autoCalculateMapKm);
+
     function playRideBeep() {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -365,7 +427,6 @@
       btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
     });
 
-    // If Pilot opened a WhatsApp link (?ride=RD-...), auto-open Pilot Trips tab
     if (linkedRideNo) {
       switchTab("pilot-trips");
       setMsg("ptMsg", `Ride ${linkedRideNo} open karne ke liye apna Pilot Mobile number daal kar login karein.`, "ok");
@@ -494,7 +555,6 @@
     document.getElementById("rKm").addEventListener("input", updateFarePreview);
     updateFarePreview();
 
-    // OTP is intentionally NOT included in WhatsApp share text for safety
     function buildRideShareText(r) {
       const link = getRidePortalLink(r.rideNo);
       return [
@@ -513,7 +573,6 @@
       ].filter(Boolean).join("\n");
     }
 
-    // BOOK RIDE (OTP = Portal ID last 4 digits)
     document.getElementById("btnBookRide").addEventListener("click", async () => {
       const memberId = document.getElementById("rMemberId").value.trim().toUpperCase();
       const customerName = document.getElementById("rCustName").value.trim();
@@ -610,7 +669,6 @@
     }
     document.getElementById("btnLoadRides").addEventListener("click", loadRides);
 
-    // PILOT REGISTRATION
     document.getElementById("btnRegPilot").addEventListener("click", async () => {
       const fullName = document.getElementById("pName").value.trim();
       const mobile = document.getElementById("pMobile").value.trim();
@@ -777,7 +835,6 @@
           tb.appendChild(tr);
         });
 
-        // 1. ACCEPT (YES)
         tb.querySelectorAll("[data-acc]").forEach(b => b.addEventListener("click", async () => {
           const rid = b.getAttribute("data-acc");
           b.disabled = true;
@@ -814,7 +871,6 @@
           }
         }));
 
-        // 2. START RIDE (VERIFY OTP + DEDUCT WALLET BALANCE)
         tb.querySelectorAll("[data-start]").forEach(b => b.addEventListener("click", async () => {
           const rid = b.getAttribute("data-start");
           const r = rows.find(x => x["id"] === rid);
@@ -874,7 +930,6 @@
           }
         }));
 
-        // 3. END RIDE (BY PILOT)
         tb.querySelectorAll("[data-end]").forEach(b => b.addEventListener("click", async () => {
           const rid = b.getAttribute("data-end");
           const r = rows.find(x => x["id"] === rid);
@@ -901,7 +956,6 @@
     }
     document.getElementById("btnRefreshTrips").addEventListener("click", loadPilotTrips);
 
-    // PILOT ADVANCE RECHARGE REQUEST
     document.getElementById("btnPilotRecharge").addEventListener("click", async () => {
       if (!activePilot) return;
       const amt = Number(document.getElementById("prAmt").value) || 0;
@@ -920,7 +974,6 @@
       } catch (e) { setMsg("prMsg", e["message"], "err"); }
     });
 
-    // SUBMIT COMPLAINT AGAINST PILOT
     document.getElementById("btnSubmitComplaint").addEventListener("click", async () => {
       const rideNo = document.getElementById("cRideNo").value.trim().toUpperCase();
       const pilotMobile = document.getElementById("cPilotMobile").value.trim();
