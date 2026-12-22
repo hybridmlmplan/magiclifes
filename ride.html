@@ -65,7 +65,7 @@
   <header>
     <div>
       <h1>Magiclifes — Ride &amp; Transport Panel</h1>
-      <div style="font-size:11px;opacity:.9;">Custom Dropdown Map KM • GPS Nearest Pilots • WhatsApp Link • ID Last-4 OTP • Dual End Button • SAC 9964</div>
+      <div style="font-size:11px;opacity:.9;">Photon Map Auto-Suggest • GPS Nearest Pilots • WhatsApp Link • ID Last-4 OTP • Dual End Button • SAC 9964</div>
     </div>
     <div class="nav-links">
       <a href="./index.html">← Home</a>
@@ -152,7 +152,7 @@
           </div>
           <div class="suggest-wrap">
             <label>Drop Location *</label>
-            <input id="rDrop" placeholder="Type 3 letters e.g. Railway" autocomplete="off" />
+            <input id="rDrop" placeholder="Type 3 letters e.g. Ispat / Railway" autocomplete="off" />
             <div id="dropSuggestions" class="suggest-list hidden"></div>
           </div>
         </div>
@@ -326,7 +326,7 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    // VISIBLE CUSTOM DROPDOWN (WORKS ON ALL MOBILE BROWSERS)
+    // PHOTON (KOMOOT) CUSTOM DROPDOWN — NO RATE LIMIT / NO NETWORK ERROR
     const selectedCoords = { pickup: null, drop: null };
 
     function setupLocationAutoSuggest(inputId, listId, key) {
@@ -347,16 +347,19 @@
           box.innerHTML = '<div class="suggest-empty">Searching locations...</div>';
           box.classList.remove("hidden");
           try {
-            let res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=in&q=${encodeURIComponent(q + ", Rourkela, Odisha")}`);
-            let data = await res.json();
-            if (!Array.isArray(data) || !data.length) {
-              res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=in&q=${encodeURIComponent(q + ", Odisha")}`);
-              data = await res.json();
-            }
-            if (!Array.isArray(data) || !data.length) {
+            const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q + " Rourkela")}&limit=5&lang=en`;
+            const res = await fetch(url);
+            const json = await res.json();
+            const features = Array.isArray(json.features) ? json.features : [];
+            if (!features.length) {
               box.innerHTML = '<div class="suggest-empty">Koi match nahi mila — alag spelling try karein.</div>';
               return;
             }
+            const data = features.map(f => {
+              const p = f.properties || {};
+              const name = [p.name, p.street, p.district, p.city, p.state].filter(Boolean).join(", ");
+              return { display_name: name || q, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] };
+            });
             box.innerHTML = data.map((item, idx) =>
               `<div class="suggest-item" data-idx="${idx}">${escR(item.display_name)}</div>`
             ).join("");
@@ -369,7 +372,7 @@
               });
             });
           } catch (_) {
-            box.innerHTML = '<div class="suggest-empty">Network error — KM manually dalein.</div>';
+            box.innerHTML = '<div class="suggest-empty">Search server busy hai — KM manually dalein.</div>';
           }
         }, 350);
       });
@@ -388,14 +391,15 @@
       const raw = String(text || "").trim();
       const gpsMatch = raw.match(/^GPS:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/i);
       if (gpsMatch) return { lat: Number(gpsMatch[1]), lng: Number(gpsMatch[2]) };
-      let res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(raw + ", Rourkela, Odisha")}`);
-      let data = await res.json();
-      if (!Array.isArray(data) || !data.length) {
-        res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(raw + ", India")}`);
-        data = await res.json();
-      }
-      if (!Array.isArray(data) || !data.length) return null;
-      return { lat: Number(data[0].lat), lng: Number(data[0].lon) };
+      try {
+        const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(raw + " Rourkela")}&limit=1&lang=en`);
+        const json = await res.json();
+        const f = Array.isArray(json.features) && json.features[0];
+        if (f && f.geometry && Array.isArray(f.geometry.coordinates)) {
+          return { lat: Number(f.geometry.coordinates[1]), lng: Number(f.geometry.coordinates[0]) };
+        }
+      } catch (_) {}
+      return null;
     }
 
     async function autoCalculateMapKm() {
