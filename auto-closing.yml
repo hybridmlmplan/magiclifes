@@ -1,0 +1,50 @@
+name: Magiclifes Auto Closing (All 3 Plans)
+
+on:
+  schedule:
+    # Runs every 10 minutes covering 06:00 AM - 09:00 PM IST (00:30 - 15:30 UTC)
+    - cron: "*/10 0-16 * * *"
+    # Daily 9:01 PM IST combined payout summary (15:31 UTC)
+    - cron: "31 15 * * *"
+    # Monthly 1st day 12:00 AM IST combined 4% + 18% Royalty (18:30 UTC; script runs on IST day 1)
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+    inputs:
+      force_test:
+        description: "Run test slot even if lock/window check would skip (true/false)"
+        required: false
+        default: "false"
+      run_mode:
+        description: "Mode: auto | daily_summary | monthly_summary"
+        required: false
+        default: "auto"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: magiclifes-auto-closing
+  cancel-in-progress: false
+
+jobs:
+  run-closing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install firebase-admin
+        run: npm install --no-save firebase-admin@12.6.0
+
+      - name: Run Paginated Auto Closing & Summaries (CP10, TR100, SMPL190)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FORCE_TEST: ${{ github.event.inputs.force_test || 'false' }}
+          RUN_MODE: ${{ github.event.inputs.run_mode || 'auto' }}
+        run: node scripts/auto-closing.mjs
