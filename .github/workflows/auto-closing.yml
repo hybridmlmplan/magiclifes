@@ -2,8 +2,7 @@ name: Magiclifes Auto Closing (All 3 Plans)
 
 on:
   schedule:
-    # Runs every 10 minutes covering 06:00 AM - 09:00 PM IST (00:30 - 15:30 UTC)
-    - cron: "*/10 0-16 * * *"
+    # 10-min closing runs via cron-job.org (workflow_dispatch) to avoid duplicate Firestore reads
     # Daily 9:01 PM IST combined payout summary (15:31 UTC)
     - cron: "31 15 * * *"
     # Monthly 1st day 12:00 AM IST combined 4% + 18% Royalty (18:30 UTC; script runs on IST day 1)
